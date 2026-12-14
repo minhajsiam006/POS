@@ -1,0 +1,6 @@
+node_modules/
+.env
+*.log
+public/css/app.css
+public/vendor/
+backups/

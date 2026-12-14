@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - POS</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-brand-800 p-4">
+  <div class="w-full max-w-sm">
+    <div class="mb-6 text-center">
+      <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-2xl font-bold text-white shadow-lg">P</div>
+      <h1 class="text-2xl font-bold text-white">POS &amp; Inventory</h1>
+      <p class="text-sm text-slate-300">Sign in to continue</p>
+    </div>
+    <form id="login-form" class="card space-y-4" novalidate>
+      <div id="login-alert" class="hidden rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"></div>
+      <div>
+        <label class="label" for="username">Username</label>
+        <input id="username" name="username" class="input" autocomplete="username" required autofocus>
+      </div>
+      <div>
+        <label class="label" for="password">Password</label>
+        <input id="password" name="password" type="password" class="input" autocomplete="current-password" required>
+      </div>
+      <button id="login-btn" class="btn-primary w-full py-2.5">Sign in</button>
+    </form>
+  </div>
+  <script type="module" src="/js/pages/login.js"></script>
+</body>
+</html>

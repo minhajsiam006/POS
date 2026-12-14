@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice</title>
+  <link rel="stylesheet" href="/css/receipt.css">
+</head>
+<body>
+  <div id="toolbar" class="toolbar no-print">
+    <button id="print" class="tb-btn tb-primary">Print</button>
+    <select id="width" class="tb-btn">
+      <option value="80">80mm</option>
+      <option value="58">58mm</option>
+    </select>
+    <button id="close" class="tb-btn">Close</button>
+  </div>
+
+  <div id="receipt" class="receipt w80">
+    <p class="center muted">Loading...</p>
+  </div>
+
+  <script src="/vendor/jsbarcode/JsBarcode.all.min.js"></script>
+  <script type="module" src="/js/pages/invoice.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
+        <!-- Date range toolbar -->
+        <div class="card no-print flex flex-wrap items-end gap-3 p-4">
+          <div><label class="label">From</label><input id="r-from" type="date" class="input"></div>
+          <div><label class="label">To</label><input id="r-to" type="date" class="input"></div>
+          <div class="flex flex-wrap gap-2">
+            <button data-range="today" class="btn-secondary btn-sm">Today</button>
+            <button data-range="7d" class="btn-secondary btn-sm">Last 7 days</button>
+            <button data-range="month" class="btn-secondary btn-sm">This month</button>
+            <button data-range="30d" class="btn-secondary btn-sm">Last 30 days</button>
+          </div>
+          <div class="ml-auto flex gap-2">
+            <button id="r-refresh" class="btn-primary">Run report</button>
+            <button id="r-print" class="btn-secondary">Print</button>
+          </div>
+        </div>
+
+        <!-- P&L Summary -->
+        <section id="pnl-cards" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></section>
+
+        <!-- Detailed P&L table + Breakdowns -->
+        <div class="grid gap-6 lg:grid-cols-2">
+          <section class="card">
+            <h2 class="mb-3 font-semibold text-slate-800">Profit &amp; Loss Statement</h2>
+            <table class="table-base"><tbody id="pnl-table" class="divide-y divide-slate-100"></tbody></table>
+          </section>
+
+          <section class="card space-y-5">
+            <div>
+              <h2 class="mb-2 font-semibold text-slate-800">Sales by payment method</h2>
+              <table class="table-base"><thead><tr><th>Method</th><th class="text-right">Sales</th><th class="text-right">Total</th></tr></thead>
+                <tbody id="b-payments" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+            <div>
+              <h2 class="mb-2 font-semibold text-slate-800">Expenses by category</h2>
+              <table class="table-base"><thead><tr><th>Category</th><th class="text-right">Entries</th><th class="text-right">Total</th></tr></thead>
+                <tbody id="b-expenses" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+            <div>
+              <h2 class="mb-2 font-semibold text-slate-800">Sales by cashier</h2>
+              <table class="table-base"><thead><tr><th>Cashier</th><th class="text-right">Sales</th><th class="text-right">Total</th></tr></thead>
+                <tbody id="b-cashiers" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+          </section>
+        </div>
+
+        <!-- Top products -->
+        <section class="card">
+          <h2 class="mb-3 font-semibold text-slate-800">Top selling products</h2>
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead><tr><th>Product</th><th>SKU</th><th class="text-right">Qty sold</th><th class="text-right">Revenue</th><th class="text-right">Gross profit</th></tr></thead>
+              <tbody id="top-products" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Daily summary -->
+        <section class="card">
+          <h2 class="mb-3 font-semibold text-slate-800">Daily sales, expenses &amp; profit</h2>
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead><tr><th>Date</th><th class="text-right">Sales #</th><th class="text-right">Revenue</th><th class="text-right">Gross profit</th><th class="text-right">Expenses</th><th class="text-right">Net profit</th></tr></thead>
+              <tbody id="daily-rows" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="/js/pages/reports.js"></script>
+</body>
+</html>

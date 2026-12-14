@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sales &amp; Invoices</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-4 overflow-y-auto p-4 lg:p-6">
+        <div class="card flex flex-wrap items-end gap-3 p-4">
+          <div class="min-w-[13rem] flex-1">
+            <label class="label">Search</label>
+            <input id="f-search" class="input" placeholder="Invoice #, customer name or phone">
+          </div>
+          <div><label class="label">From</label><input id="f-from" type="date" class="input"></div>
+          <div><label class="label">To</label><input id="f-to" type="date" class="input"></div>
+          <div><label class="label">Status</label>
+            <select id="f-status" class="input w-32"><option value="">All</option><option value="completed">Completed</option><option value="void">Void</option></select>
+          </div>
+          <div class="ml-auto text-right">
+            <p class="text-xs font-semibold uppercase text-slate-500">Completed revenue</p>
+            <p id="s-revenue" class="text-lg font-bold text-slate-900">0.00</p>
+          </div>
+        </div>
+
+        <div class="card overflow-hidden p-0">
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead><tr>
+                <th>Invoice</th><th>Date</th><th>Cashier</th><th>Customer</th>
+                <th class="text-right">Items</th><th>Payment</th><th class="text-right">Total</th><th>Status</th><th class="text-right">Actions</th>
+              </tr></thead>
+              <tbody id="rows" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div id="pager" class="border-t border-slate-200 px-4 py-3"></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="/js/pages/sales.js"></script>
+</body>
+</html>

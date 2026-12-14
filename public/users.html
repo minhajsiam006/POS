@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Users</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-4 overflow-y-auto p-4 lg:p-6">
+        <div class="flex items-center justify-between">
+          <p class="text-sm text-slate-500">Manage staff accounts and access roles.</p>
+          <button id="add-btn" class="btn-primary">+ Add user</button>
+        </div>
+
+        <div class="card overflow-hidden p-0">
+          <div class="overflow-x-auto">
+            <table class="table-base">
+              <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last login</th><th class="text-right">Actions</th></tr></thead>
+              <tbody id="rows" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <dialog id="user-dialog" class="w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-slate-900/50">
+    <form id="user-form" class="space-y-4 p-6" novalidate>
+      <h2 id="u-title" class="text-lg font-semibold">Add user</h2>
+      <div><label class="label">Full name *</label><input name="name" class="input" required maxlength="100"></div>
+      <div id="u-username-wrap"><label class="label">Username *</label><input name="username" class="input" required maxlength="50" autocomplete="off"></div>
+      <div><label class="label">Email</label><input name="email" type="email" class="input" maxlength="150"></div>
+      <div><label class="label">Role *</label>
+        <select name="role" class="input">
+          <option value="cashier">Cashier (POS &amp; own sales)</option>
+          <option value="stock_manager">Stock Manager (Products, Stock &amp; Labels)</option>
+          <option value="admin">Admin (Full access)</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" id="u-pw-label">Password *</label>
+        <input name="password" type="password" class="input" minlength="8" autocomplete="new-password">
+        <p class="mt-1 text-xs text-slate-500">Min 8 characters, at least one letter and one number.</p>
+      </div>
+      <label id="u-active-wrap" class="hidden items-center gap-2 text-sm text-slate-700">
+        <input name="is_active" type="checkbox" checked> Active account
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" data-close class="btn-secondary">Cancel</button>
+        <button id="save-btn" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="/js/pages/users.js"></script>
+</body>
+</html>

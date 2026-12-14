@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Barcode Labels</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/labels.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-4 overflow-y-auto p-4 lg:p-6">
+        <!-- Controls (hidden when printing) -->
+        <section class="card no-print space-y-4">
+          <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div class="relative md:col-span-2">
+              <label class="label">Add product (search or scan)</label>
+              <input id="p-search" class="input" placeholder="Search product by name, SKU, or barcode..." autocomplete="off">
+              <div id="p-results" class="absolute z-20 mt-1 hidden max-h-60 w-full divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"></div>
+            </div>
+            <div>
+              <label class="label">Label format / Printer</label>
+              <select id="preset" class="input">
+                <option value="thermal-50x25">Thermal Roll 50 &times; 25 mm</option>
+                <option value="thermal-40x30">Thermal Roll 40 &times; 30 mm</option>
+                <option value="thermal-58x40">Thermal Roll 58 &times; 40 mm</option>
+                <option value="a4-3x8">A4 Sheet (3 &times; 8 = 24 / page)</option>
+                <option value="a4-4x10">A4 Sheet (4 &times; 10 = 40 / page)</option>
+              </select>
+            </div>
+            <div class="flex items-end gap-2">
+              <button id="print-btn" class="btn-primary flex-1" disabled>Print labels</button>
+              <button id="clear-btn" class="btn-secondary">Clear</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 text-sm text-slate-700">
+            <label class="flex items-center gap-2"><input id="opt-shop" type="checkbox" checked> Show shop name</label>
+            <label class="flex items-center gap-2"><input id="opt-name" type="checkbox" checked> Show product name</label>
+            <label class="flex items-center gap-2"><input id="opt-price" type="checkbox" checked> Show price</label>
+            <span class="ml-auto text-xs text-slate-500">Total labels: <b id="total-labels">0</b></span>
+          </div>
+
+          <div class="overflow-x-auto rounded-lg border border-slate-200">
+            <table class="table-base">
+              <thead><tr><th>Product</th><th>Barcode / SKU</th><th class="text-right">Price</th><th class="w-28 text-right">Copies</th><th class="w-12"></th></tr></thead>
+              <tbody id="queue-rows" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Print-ready sheet -->
+        <section id="sheet-wrap" class="card">
+          <p class="no-print mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Print preview</p>
+          <div id="label-sheet" class="label-sheet"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/vendor/jsbarcode/JsBarcode.all.min.js"></script>
+  <script type="module" src="/js/pages/labels.js"></script>
+</body>
+</html>

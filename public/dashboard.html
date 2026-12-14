@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
+        <div id="kpis" class="grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+        <div class="grid gap-6 lg:grid-cols-2">
+          <div class="card">
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="font-semibold text-slate-800">Low stock</h2>
+              <a href="/products?low_stock=1" class="text-sm text-brand-600 hover:underline">View all</a>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table-base"><thead><tr><th>Product</th><th>SKU</th><th class="text-right">Stock</th><th class="text-right">Reorder at</th></tr></thead>
+                <tbody id="low-stock" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+          </div>
+          <div id="recent-card" class="card">
+            <div class="mb-3 flex items-center justify-between">
+              <h2 class="font-semibold text-slate-800">Recent sales</h2>
+              <a href="/sales" class="text-sm text-brand-600 hover:underline">View all</a>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="table-base"><thead><tr><th>Invoice</th><th>Cashier</th><th>Time</th><th class="text-right">Total</th></tr></thead>
+                <tbody id="recent-sales" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="/js/pages/dashboard.js"></script>
+</body>
+</html>
