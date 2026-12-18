@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, auth } from '../api.js';
 import { initPage } from '../layout.js';
 import { h, money, toast, showError, debounce } from '../ui.js';
 import { renderBarcode } from '../barcode.js';
@@ -36,6 +36,22 @@ function applyPageStyle(p) {
     : `@page { size: A4 portrait; margin: 8mm; }`;
 }
 
+function selectedPreset() {
+  if (presetSel.value !== 'custom') return PRESETS[presetSel.value] || PRESETS['thermal-50x25'];
+  const width = Number(el('label-width').value);
+  const height = Number(el('label-height').value);
+  if (!Number.isFinite(width) || width < 20 || width > 300
+    || !Number.isFinite(height) || height < 20 || height > 2000) return null;
+  return {
+    mode: 'thermal',
+    w: width,
+    h: height,
+    bcHeight: Math.max(10, Math.min(60, height - 12)),
+    bcWidth: Math.max(0.7, Math.min(1.5, width / 40)),
+    fontSize: Math.max(7, Math.min(11, Math.floor(height / 4))),
+  };
+}
+
 function renderQueue() {
   const total = queue.reduce((a, b) => a + b.copies, 0);
   el('total-labels').textContent = total;
@@ -56,7 +72,13 @@ function renderQueue() {
 }
 
 function renderSheet() {
-  const p = PRESETS[presetSel.value] || PRESETS['thermal-50x25'];
+  const p = selectedPreset();
+  el('label-size-error').textContent = p ? '' : 'Enter a label width from 20-300mm and height from 20-2000mm.';
+  if (!p) {
+    sheet.innerHTML = '';
+    el('print-btn').disabled = true;
+    return;
+  }
   applyPageStyle(p);
 
   const showShop = el('opt-shop').checked;
@@ -86,6 +108,25 @@ function renderSheet() {
     }
   }
   sheet.appendChild(frag);
+  el('print-btn').disabled = queue.length === 0;
+}
+
+async function printLabels() {
+  const preset = selectedPreset();
+  if (!preset) {
+    showError(new Error('Enter valid custom label dimensions before printing'));
+    return;
+  }
+  if (!window.posDesktop) {
+    window.print();
+    return;
+  }
+  const pageSize = preset.mode === 'a4' ? 'A4' : { width: preset.w, height: preset.h };
+  try {
+    await window.posDesktop.printCurrentPage(auth.token, { silent: false, pageSize });
+  } catch (error) {
+    showError(error);
+  }
 }
 
 function addProduct(prod, copies = 1) {
@@ -110,9 +151,16 @@ queueRows.addEventListener('click', (e) => {
   }
 });
 
-['preset', 'opt-shop', 'opt-name', 'opt-price'].forEach((id) => el(id).addEventListener('change', renderSheet));
+el('preset').addEventListener('change', () => {
+  const custom = presetSel.value === 'custom';
+  el('custom-size').classList.toggle('hidden', !custom);
+  el('custom-size').classList.toggle('grid', custom);
+  renderQueue();
+});
+['label-width', 'label-height'].forEach((id) => el(id).addEventListener('input', renderQueue));
+['opt-shop', 'opt-name', 'opt-price'].forEach((id) => el(id).addEventListener('change', renderSheet));
 el('clear-btn').addEventListener('click', () => { queue = []; renderQueue(); });
-el('print-btn').addEventListener('click', () => window.print());
+el('print-btn').addEventListener('click', printLabels);
 
 // ---------- search & scanner ----------
 pSearch.addEventListener('input', debounce(async () => {

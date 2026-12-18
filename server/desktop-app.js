@@ -238,6 +238,49 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
   app.get('/api/settings', authenticate, (_req, res) => {
     res.json({ data: getSetting('shop') || { ...shopDefaults, currency: '৳', currencyCode: 'BDT' } });
   });
+  app.put('/api/settings', authenticate, authorize('admin'), (req, res) => {
+    const body = req.body || {};
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const currency = typeof body.currency === 'string' ? body.currency.trim() : '';
+    const currencyCode = typeof body.currencyCode === 'string' ? body.currencyCode.trim().toUpperCase() : '';
+    const address = typeof body.address === 'string' ? body.address.trim() : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
+    const receiptFooter = typeof body.receiptFooter === 'string' ? body.receiptFooter.trim() : '';
+    const receiptWidth = Number(body.receiptWidth);
+    const defaultTaxRate = Number(body.defaultTaxRate);
+    const defaultPrinter = typeof body.defaultPrinter === 'string' ? body.defaultPrinter.trim() : '';
+    const barcodePrinter = typeof body.barcodePrinter === 'string' ? body.barcodePrinter.trim() : '';
+    if (!name || name.length > 150) return res.status(400).json({ error: { message: 'Shop name must be 1-150 characters' } });
+    if (!currency || currency.length > 8) return res.status(400).json({ error: { message: 'Currency symbol must be 1-8 characters' } });
+    if (!/^[A-Z]{3}$/.test(currencyCode)) return res.status(400).json({ error: { message: 'Currency code must be three letters' } });
+    if (address.length > 255 || phone.length > 30) return res.status(400).json({ error: { message: 'Shop address or contact number is too long' } });
+    if (receiptWidth !== 58 && receiptWidth !== 80) return res.status(400).json({ error: { message: 'Receipt width must be 58mm or 80mm' } });
+    if (!Number.isFinite(defaultTaxRate) || defaultTaxRate < 0 || defaultTaxRate > 100) {
+      return res.status(400).json({ error: { message: 'Default tax rate must be between 0 and 100%' } });
+    }
+    if (receiptFooter.length > 100 || defaultPrinter.length > 256 || barcodePrinter.length > 256) {
+      return res.status(400).json({ error: { message: 'Receipt footer or printer name is too long' } });
+    }
+
+    const settings = {
+      ...(getSetting('shop') || {}),
+      name,
+      currency,
+      currencyCode,
+      address,
+      phone,
+      receiptWidth,
+      receiptFooter,
+      defaultTaxRate,
+      defaultPrinter,
+      barcodePrinter,
+    };
+    db.prepare(
+      `INSERT INTO app_settings (key, value) VALUES ('shop', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(JSON.stringify(settings));
+    res.json({ data: settings });
+  });
 
   registerCatalogRoutes(app, db, authenticate, authorize);
   registerSalesStockRoutes(app, db, commerce, authenticate, authorize);

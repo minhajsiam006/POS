@@ -2,7 +2,7 @@
 
 A complete, live-hosted Point of Sale (POS) and Inventory Management web application built with **HTML, Tailwind CSS, Vanilla JavaScript, Node.js (Express 5), and MySQL 8 (InnoDB)**.
 
-> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. The versioned SQLite API, first-run setup/authentication, transactional commerce operations, opt-in MySQL importer, Electron runtime, secure preload, and NSIS packaging are implemented. A Windows x64 preview installer is generated at `dist/POS-Setup-x64.exe`; backup/restore, native printing, clean-machine installation, and full feature/hardware verification remain incomplete. This is not yet production-ready. See [the desktop migration checklist](docs/desktop-migration.md) for current verification and remaining work.
+> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. The versioned SQLite API, first-run setup/authentication, transactional commerce operations, opt-in MySQL importer, Electron runtime, secure preload, NSIS packaging, editable shop settings, backup/restore services, native printer enumeration, and invoice/label print integration are implemented. The admin Settings page supports manual/daily backup, retention, printer selection, and confirmed restore with a pre-restore safety copy. A Windows x64 preview installer is generated at `dist/POS-Setup-x64.exe`; physical printer testing, clean-machine installation/update, and full workflow/hardware verification remain incomplete. This is not yet production-ready. See [the desktop migration checklist](docs/desktop-migration.md) for actual verification and remaining work.
 
 ## Features
 
@@ -136,7 +136,7 @@ The desktop developer tools require Node.js 22.12 or newer; the existing MySQL w
 
 ```powershell
 npm run desktop:dev      # build frontend, prepare Electron SQLite native binary, launch app
-npm run desktop:smoke    # isolated Electron startup/window/preload test
+npm run desktop:smoke    # isolated Electron startup, first-run, secure IPC, and backup test
 npm run desktop:build    # build unpacked Windows x64 application
 npm run desktop:dist     # build NSIS installer at dist\POS-Setup-x64.exe
 ```
@@ -144,6 +144,8 @@ npm run desktop:dist     # build NSIS installer at dist\POS-Setup-x64.exe
 `npm run desktop:dev`, `desktop:smoke`, and `desktop:dist` prepare the SQLite native binary for the selected Electron ABI. Run `npm run desktop:restore-native` before `npm test` if the Electron ABI binary has been prepared.
 
 See the [Windows installation guide](docs/windows-installation.md) for the current preview status, unsigned-installer warning, and data location.
+
+Administrators can edit shop/receipt settings, choose installed printers, and manage local backups from **Settings**. Invoice reprints and barcode labels use Electron's native print API; actual printer behavior still requires physical-device testing. Backups contain a consistent SQLite snapshot, settings, and uploads; Windows backup folders are ACL-restricted to the current user. Automatic daily backups default to `%APPDATA%\POS\backups` with 30-day retention. A custom backup destination must support Windows ACLs (NTFS). Restore verifies the snapshot, creates a safety backup, and retains the application's encrypted JWT secret. Restore UI recovery and clean-machine behavior still require release verification.
 
 ---
 

@@ -8,8 +8,8 @@
 - Prices are currently MySQL `DECIMAL(12,2)` but are read as JavaScript numbers. Checkout arithmetic uses integer cents in memory; several reports and inventory-value expressions still aggregate decimal values in SQL.
 - The existing schema covers users/roles, categories, single-SKU products, sales/line items, stock movements, and expenses. It does not contain clothing size/color variants or persistent shop/printer settings.
 - Barcode generation/scanning and invoice/label layouts already exist. JsBarcode is served from installed local dependencies and the frontend HTML/JavaScript does not reference remote CDN or font URLs.
-- Authentication uses bcryptjs and JWT with role checks and token-version invalidation. The JWT key and shop settings are currently environment-configured.
-- Printing is browser-based; there is no Electron printer enumeration or native print service. There is no application backup/restore service, uploaded product-image store, first-run setup, Electron main/preload process, or Windows installer.
+- Desktop authentication uses bcryptjs and JWT with role checks and token-version invalidation. Electron creates the JWT secret and protects it with Windows `safeStorage`; web-edition configuration remains environment-based.
+- The MySQL web edition uses browser printing. The desktop branch now adds printer enumeration, separate invoice/label printer settings, native Electron print actions, and a test-print page; physical-device output remains unverified.
 - Browser `localStorage` currently holds authentication state, the in-progress cart, and print preferences. It is not the authoritative store for completed business records.
 - `npm run build` succeeds. The new automated suite currently covers SQLite schema setup, path handling, foreign keys, exact integer money storage, integrity checks, migration repeatability, and transaction rollback. API feature and Electron tests do not exist yet.
 
@@ -91,14 +91,23 @@ The desktop app factory is not yet selected by an Electron runtime. The desktop 
 - [x] Start Express on loopback with an ephemeral port, validate host/origin, await health readiness, and stop it cleanly.
 - [x] Store the SQLite file, settings, uploads, logs, and backups directories under `%APPDATA%\POS`; protect the generated JWT secret with Windows `safeStorage` and persist window bounds outside the install directory.
 - [x] Add first-run shop/admin setup with no default production credentials and persist initial settings in SQLite.
+- [x] Add administrator-only shop/receipt settings updates and a local Settings page.
 - [x] Add native menus, window state, startup error dialogs, and graceful backend/database shutdown.
 - [x] Add isolated API and real Electron window/preload smoke tests.
 
 ### Phase 5 — Offline desktop services (in progress)
 
 - [x] Bundle the existing frontend assets and verify packaged CSS and barcode JavaScript through the local API; network-adapter-disabled testing remains outstanding.
-- [ ] Implement native printer selection, preview, test printing, receipt/label sizing, and reprint without re-running checkout.
-- [ ] Implement consistent SQLite/full-application backup and restore, pre-restore safety copies, integrity checks, and retention.
+- [x] Add consistent SQLite online backups containing database, settings, and uploads; exclude the encrypted application JWT secret.
+- [x] Add current-user Windows ACLs, SHA-256 manifests, database integrity/schema verification, and compatibility checks before restore.
+- [x] Add admin-gated manual backup and restore IPC, native folder selection, confirmation, pre-restore safety backup, transactional replacement/rollback, and startup recovery markers.
+- [x] Add daily backup scheduling with startup checks, configurable destination, and configurable retention (default 30 days).
+- [x] Add a Settings UI for shop/receipt settings and backup controls.
+- [x] Test backup snapshot verification, modified-file rejection, path traversal rejection, retention, restore round-trip, secret preservation, settings API validation, and packaged Electron backup IPC.
+- [x] Add native installed-printer enumeration, separate saved invoice/label destinations, native print preview/dialog, silent invoice reprint, test-print page, receipt/label media sizing, and custom label dimensions.
+- [x] Add focused tests for printer/role selection, unavailable devices, dimensions, and Electron print option shapes.
+- [ ] Validate physical printer output, driver media sizes, USB HID scanner behavior, and silent-print handling on retail hardware.
+- [ ] Exercise the complete interactive restore/recovery workflow, simulated process interruption, external-drive restore, automatic daily schedule, and retention against real user backup directories.
 - [ ] Address product variants only if added as an explicitly scoped feature; the current web schema has no size/color model.
 
 ### Phase 6 — Windows distribution and release verification (installer generated; release verification in progress)
@@ -115,14 +124,15 @@ The desktop developer workflow targets Node.js 22.12+ (the Electron package requ
 
 Verification run for the Electron/runtime and packaging milestone:
 
-- `npm test` — 11 tests passed, including SQLite migration/import, API setup/auth/RBAC, catalog/commerce transactions, and desktop backend persistence/restart.
-- `npm run desktop:smoke` — passed using Electron 42.11.18 and `better-sqlite3` ABI 146; verified loopback binding, startup health, setup endpoint, local CSS/barcode assets, isolated storage, and the renderer preload bridge.
-- `npm run desktop:dist` — passed; generated `dist/POS-Setup-x64.exe` (115,242,078 bytes; SHA-256 `DEC1013BF8E0431D9F61BD7F2F3280134D57B15788B54CB6BA95E4203EC87D2C`). Electron-builder also smoke-launched the packaged app.
+- `npm test` — 19 tests passed, including backup/restore round-trip, retention, shop settings/RBAC, print-option authorization, database migrations, importer, and commerce transactions.
+- `npm run build` — passed. Tailwind emitted only its existing outdated `caniuse-lite` advisory.
+- `npm run desktop:smoke` — passed with Electron 42.11.18 and `better-sqlite3` ABI 146; verified first-run setup, local settings/printer-test assets, authenticated backup IPC, printer-enumeration IPC, secure preload, and persisted encrypted-secret handling.
+- `npm run desktop:dist` — passed; generated `dist/POS-Setup-x64.exe` (115,252,665 bytes; SHA-256 `72E971733CDA1295B1BABD9FB3386EA2CBFB1A017EA52C3592F31CC8A3C93388`). Electron-builder smoke-launched the packaged app.
 - `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
 - `npm audit --omit=dev` — 0 production dependency vulnerabilities. Full development dependency audit reports 13 advisories in build tooling (12 moderate, 1 high); these are not in the production dependency set.
 - `git diff --check` — passed.
 
-The generated installer is unsigned (`Get-AuthenticodeSignature` reported `NotSigned`); no publisher identity or signing certificate was provided. The local smoke test is not a clean-machine installation/update/uninstall test. Windows `safeStorage` protects the generated JWT secret at rest. Native printer management, backup/restore, editable settings, and physical scanner/printer tests remain incomplete.
+The generated installer is unsigned (`Get-AuthenticodeSignature` previously reported `NotSigned`); no publisher identity or signing certificate was provided. The local smoke test is not a clean-machine installation/update/uninstall test. Windows `safeStorage` protects the generated JWT secret at rest. Manual/daily backup and restore, printer enumeration/printing, and editable shop settings are implemented, but interactive restore recovery, physical printer/scanner behavior, real MySQL fixture migration, and clean-machine update/uninstall remain unverified.
 
 ## Compatibility and safety decisions
 

@@ -29,6 +29,15 @@ function loadSettings(userDataPath) {
   } else {
     persistSettings(settingsPath, settings);
   }
+  if (typeof settings.automaticBackupEnabled !== 'boolean') settings.automaticBackupEnabled = true;
+  if (!Number.isInteger(settings.backupRetentionDays)
+    || settings.backupRetentionDays < 1 || settings.backupRetentionDays > 3650) {
+    settings.backupRetentionDays = 30;
+  }
+  if (typeof settings.backupDestination !== 'string' || !path.isAbsolute(settings.backupDestination)) {
+    settings.backupDestination = path.join(userDataPath, 'backups');
+  }
+  persistSettings(settingsPath, settings);
   return { settingsPath, settings };
 }
 
@@ -75,11 +84,13 @@ function requestLocal(port, requestPath) {
 }
 
 async function verifyHealth(port) {
-  const [health, setup, stylesheet, barcode] = await Promise.all([
+  const [health, setup, stylesheet, barcode, settingsPage, printerTestPage] = await Promise.all([
     requestLocal(port, '/api/health'),
     requestLocal(port, '/api/setup/status'),
     requestLocal(port, '/css/app.css'),
     requestLocal(port, '/vendor/jsbarcode/JsBarcode.all.min.js'),
+    requestLocal(port, '/settings'),
+    requestLocal(port, '/printer-test'),
   ]);
   let healthPayload;
   let setupPayload;
@@ -96,7 +107,9 @@ async function verifyHealth(port) {
     throw new Error('First-run setup endpoint did not become ready');
   }
   if (stylesheet.statusCode !== 200 || stylesheet.body.length === 0
-    || barcode.statusCode !== 200 || barcode.body.length === 0) {
+    || barcode.statusCode !== 200 || barcode.body.length === 0
+    || settingsPage.statusCode !== 200 || !settingsPage.body.includes('/js/pages/settings.js')
+    || printerTestPage.statusCode !== 200 || !printerTestPage.body.includes('/js/pages/printer-check.js')) {
     throw new Error('Required local frontend assets did not become ready');
   }
 }
@@ -137,6 +150,10 @@ async function startDesktopBackend(userDataPath, { jwtSecret } = {}) {
       settings,
       saveWindowBounds(bounds, maximized) {
         saveWindowBounds(settingsPath, settings, bounds, maximized);
+      },
+      updateRuntimeSettings(updates) {
+        Object.assign(settings, updates);
+        persistSettings(settingsPath, settings);
       },
       shutdown() {
         if (!shutdownPromise) {

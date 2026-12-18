@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="bg-slate-100">
+  <div class="flex h-screen overflow-hidden">
+    <aside id="sidebar" class="no-print hidden w-60 shrink-0 bg-slate-900 lg:flex lg:flex-col"></aside>
+    <div class="flex flex-1 flex-col overflow-hidden">
+      <header id="topbar" class="no-print flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6"></header>
+      <main class="flex-1 space-y-6 overflow-y-auto p-4 lg:p-6">
+        <form id="shop-form" class="card space-y-5">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-800">Shop and receipt</h2>
+            <p class="mt-1 text-sm text-slate-500">These settings are stored in the local POS database.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="label">Shop name *</label><input name="name" class="input" required maxlength="150"></div>
+            <div><label class="label">Contact number</label><input name="phone" class="input" maxlength="30"></div>
+            <div class="sm:col-span-2"><label class="label">Shop address</label><input name="address" class="input" maxlength="255"></div>
+            <div><label class="label">Currency symbol *</label><input name="currency" class="input" required maxlength="8"></div>
+            <div><label class="label">Currency code *</label><input name="currencyCode" class="input" required maxlength="3" minlength="3" pattern="[A-Za-z]{3}"></div>
+            <div><label class="label">Receipt paper width</label><select name="receiptWidth" class="input"><option value="58">58mm</option><option value="80">80mm</option></select></div>
+            <div><label class="label">Default tax rate (%)</label><input name="defaultTaxRate" type="number" class="input" min="0" max="100" step="0.01"></div>
+            <div class="sm:col-span-2"><label class="label">Receipt footer</label><input name="receiptFooter" class="input" maxlength="100"></div>
+            <div>
+              <label class="label">Invoice printer</label>
+              <input name="defaultPrinter" list="installed-printers" class="input" maxlength="256" placeholder="Use system default">
+              <button type="button" id="test-invoice-printer" class="btn-secondary btn-sm mt-2">Test invoice printer</button>
+            </div>
+            <div>
+              <label class="label">Barcode label printer</label>
+              <input name="barcodePrinter" list="installed-printers" class="input" maxlength="256" placeholder="Use system default">
+              <button type="button" id="test-barcode-printer" class="btn-secondary btn-sm mt-2">Test barcode printer</button>
+            </div>
+            <datalist id="installed-printers"></datalist>
+            <div class="sm:col-span-2 flex items-center gap-3">
+              <button type="button" id="refresh-printers" class="btn-secondary">Refresh installed printers</button>
+              <span id="printer-status" class="text-sm text-slate-500" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="flex justify-end"><button id="save-shop" class="btn-primary">Save shop settings</button></div>
+        </form>
+
+        <section id="backup-panel" class="card hidden space-y-5">
+          <div>
+            <h2 class="text-lg font-semibold text-slate-800">Backup and restore</h2>
+            <p class="mt-1 text-sm text-slate-500">Backups include the database, settings, and uploaded files. The application secret is not included.</p>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="flex items-center gap-2 text-sm text-slate-700">
+              <input id="automatic-backup" type="checkbox">
+              Create a backup daily
+            </label>
+            <div><label class="label">Keep backups for (days)</label><input id="retention-days" type="number" min="1" max="3650" step="1" class="input"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="choose-backup-folder" class="btn-secondary">Choose backup folder</button>
+            <span id="backup-folder" class="break-all text-sm text-slate-500"></span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="save-backup-preferences" class="btn-secondary">Save backup preferences</button>
+            <button type="button" id="create-backup" class="btn-primary">Create backup now</button>
+            <button type="button" id="restore-backup" class="btn-danger">Restore backup</button>
+          </div>
+          <p id="backup-status" class="break-all text-sm text-slate-600" aria-live="polite"></p>
+          <p class="text-xs text-slate-500">Backup destinations must support Windows file permissions (NTFS). Restore replaces current business data after creating a safety backup.</p>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script type="module" src="/js/pages/settings.js"></script>
+</body>
+</html>

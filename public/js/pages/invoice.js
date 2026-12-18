@@ -7,6 +7,7 @@ const autoprint = params.get('autoprint') === '1';
 const embed = params.get('embed') === '1';
 const receipt = document.getElementById('receipt');
 const widthSel = document.getElementById('width');
+let printPageSize = null;
 
 if (embed) document.getElementById('toolbar').remove();
 if (!auth.token) location.href = '/';
@@ -25,6 +26,7 @@ function applyPage(width) {
   }
   const heightMm = Math.ceil((receipt.offsetHeight / 96) * 25.4) + 2;
   style.textContent = `@page { size: ${width}mm ${heightMm}mm; margin: 0; }`;
+  return { width, height: heightMm };
 }
 
 function render(sale, shop, width) {
@@ -78,7 +80,21 @@ function render(sale, shop, width) {
     });
   } catch { document.getElementById('inv-barcode')?.remove(); }
 
-  applyPage(width);
+  printPageSize = applyPage(width);
+}
+
+async function printReceipt(silent) {
+  const status = document.getElementById('print-status');
+  if (!window.posDesktop) {
+    window.print();
+    return;
+  }
+  status.textContent = '';
+  try {
+    await window.posDesktop.printCurrentPage(auth.token, { silent, pageSize: printPageSize });
+  } catch (error) {
+    if (status) status.textContent = error.message || 'The invoice could not be printed';
+  }
 }
 
 async function main() {
@@ -95,12 +111,20 @@ async function main() {
       width = Number(widthSel.value);
       render(sale, shop, width);
     });
-    document.getElementById('print').addEventListener('click', () => window.print());
+    document.getElementById('print').addEventListener('click', () => printReceipt(false));
     document.getElementById('close').addEventListener('click', () => (history.length > 1 ? history.back() : window.close()));
 
-    if (autoprint) setTimeout(() => window.print(), 300);
+    if (autoprint) setTimeout(() => printReceipt(true), 300);
   } catch (err) {
     receipt.innerHTML = `<p class="center">${h(err.message)}</p>`;
+    if (autoprint && window.posDesktop) {
+      try {
+        await window.posDesktop.reportPrintFailure(auth.token, err.message);
+      } catch (reportError) {
+        const status = document.getElementById('print-status');
+        if (status) status.textContent = reportError.message || 'The print error could not be reported';
+      }
+    }
   }
 }
 

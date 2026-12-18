@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Printer test</title>
+  <style>
+    body { margin: 0; color: #111; font: 12px Arial, sans-serif; }
+    #test-output { box-sizing: border-box; padding: 4mm; }
+    .center { text-align: center; }
+    .muted { color: #555; }
+    .barcode { width: 100%; }
+    #test-status { margin: 12px; color: #9b1c1c; font: 14px Arial, sans-serif; }
+    @media print { #test-status { display: none; } }
+  </style>
+</head>
+<body>
+  <main id="test-output"></main>
+  <p id="test-status" role="status" aria-live="polite"></p>
+  <script src="/vendor/jsbarcode/JsBarcode.all.min.js"></script>
+  <script type="module" src="/js/pages/printer-check.js"></script>
+</body>
+</html>

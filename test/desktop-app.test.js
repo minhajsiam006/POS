@@ -91,6 +91,56 @@ test('first-run setup creates one admin and supports offline login and settings'
     assert.equal(shop.currencyCode, 'BDT');
     assert.equal(shop.receiptWidth, 58);
 
+    const updateSettings = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({
+        name: 'Updated Shop',
+        address: 'Second Road',
+        phone: '0123456789',
+        currency: '৳',
+        currencyCode: 'BDT',
+        receiptWidth: 80,
+        receiptFooter: 'Visit again',
+        defaultTaxRate: 7.25,
+        defaultPrinter: 'Invoice Printer',
+        barcodePrinter: 'Label Printer',
+      }),
+    });
+    assert.equal(updateSettings.status, 200);
+    const updatedShop = (await updateSettings.json()).data;
+    assert.equal(updatedShop.name, 'Updated Shop');
+    assert.equal(updatedShop.receiptWidth, 80);
+    assert.equal(updatedShop.defaultTaxRate, 7.25);
+    assert.equal(updatedShop.barcodePrinter, 'Label Printer');
+
+    db.prepare(
+      `INSERT INTO users (name, username, password_hash, role)
+       VALUES (?, ?, ?, 'cashier')`
+    ).run('Cashier', 'cashier-settings-test', bcrypt.hashSync('cashier-test-password-1', 4));
+    const settingsCashierLogin = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'cashier-settings-test', password: 'cashier-test-password-1' }),
+    });
+    const settingsCashier = await settingsCashierLogin.json();
+    const forbiddenSettings = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${settingsCashier.token}` },
+      body: JSON.stringify(updatedShop),
+    });
+    assert.equal(forbiddenSettings.status, 403);
+
+    const rejectedSettings = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({
+        name: 'Invalid Shop', address: '', phone: '', currency: '৳', currencyCode: 'BDT',
+        receiptWidth: 77, receiptFooter: '', defaultTaxRate: 0,
+      }),
+    });
+    assert.equal(rejectedSettings.status, 400);
+
     const categoryResponse = await fetch(`${baseUrl}/api/categories`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
