@@ -41,28 +41,30 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 - [x] Implement the isolated SQLite commerce service for exact-cent checkout, stock adjustments, sale voiding, and stock restoration as atomic transactions.
 - [x] Add focused tests for transaction rollback, duplicate product cart lines, amount rounding, stock movements, and one-time voiding.
 - [ ] Connect the commerce service to authenticated HTTP routes and add isolated API integration tests.
-
-Verification run for this milestone:
-
-- `npm test` — 5 tests passed (SQLite initialization/migration plus commerce transaction cases).
-- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
-- `git diff --check` — passed.
-
-Changed files: `database/migrations/sqlite/002_integer_money_limits.sql`, `server/database/sqlite-commerce.js`, `test/sqlite-commerce.test.js`, and `test/sqlite-database.test.js`.
-
-The commerce service is not currently called by `server/app.js`; checkout and stock APIs still use MySQL.
+- [x] Implement a separate SQLite desktop Express app factory with loopback host/origin checks, health, local static assets, setup status, authentication, password changes, and settings reads.
+- [ ] Port product/category/stock/sale/expense/report/user endpoints and verify their existing JSON contracts.
 
 ### Phase 3 — Data migration (not started)
 
 - [ ] Build an opt-in MySQL-to-SQLite importer with source/destination validation, exact monetary conversion, ID preservation, and rollback-safe reporting.
 - [ ] Test migration and financial/report totals against isolated fixtures; never mutate the source MySQL database.
 
-### Phase 4 — Electron and first-run (not started)
+Verification run for the current API slice:
+
+- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, host/origin validation).
+- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
+- `git diff --check` — passed.
+
+Changed files: `database/migrations/sqlite/003_app_settings.sql`, `server/desktop-app.js`, `public/setup.html`, `public/js/pages/setup.js`, `public/js/pages/login.js`, `test/desktop-app.test.js`, and `test/sqlite-database.test.js`.
+
+The desktop app factory is not yet selected by an Electron runtime. Checkout/stock services are not yet connected to this app's HTTP routes; the original MySQL server remains unchanged and is still the only complete API.
+
+### Phase 4 — Electron and first-run (in progress)
 
 - [ ] Add a secure Electron main process and narrow preload API; disable renderer Node integration and remote navigation.
 - [ ] Start Express on loopback with an ephemeral port, validate host/origin, await health readiness, and stop it cleanly.
 - [ ] Store the SQLite file, settings, uploads, logs, and backups under Electron `userData`; keep install files read-only.
-- [ ] Add first-run shop/admin setup with no default production credentials and persist settings outside browser storage.
+- [x] Add first-run shop/admin setup with no default production credentials and persist initial settings in SQLite.
 - [ ] Add single-instance enforcement, native menus, window state, and friendly startup/shutdown errors.
 
 ### Phase 5 — Offline desktop services (not started)

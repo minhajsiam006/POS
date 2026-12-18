@@ -11,10 +11,25 @@ function showAlert(msg) {
   alertBox.classList.remove('hidden');
 }
 
-// Already logged in? go straight to the right home page
-if (auth.token && auth.user) window.location.replace(homeFor(auth.user.role));
-
 if (new URLSearchParams(location.search).has('expired')) showAlert('Your session expired. Please sign in again.');
+
+async function checkDesktopSetup() {
+  try {
+    const response = await fetch('/api/setup/status', { headers: { Accept: 'application/json' } });
+    if (response.status === 404) return; // The MySQL web edition has no desktop setup endpoint.
+    if (!response.ok) throw new Error('Could not verify the local application setup.');
+    const state = await response.json();
+    if (!state.initialized) {
+      window.location.replace('/setup');
+      return;
+    }
+    if (auth.token && auth.user) window.location.replace(homeFor(auth.user.role));
+  } catch (error) {
+    showAlert(error.message || 'Could not verify the local application setup.');
+  }
+}
+
+checkDesktopSetup();
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();

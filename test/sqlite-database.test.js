@@ -15,7 +15,7 @@ test('SQLite migrations are repeatable and preserve exact minor-unit values', ()
   try {
     db = openSqliteDatabase(filename);
     const migrationCount = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count;
-    assert.equal(migrationCount, 2);
+    assert.equal(migrationCount, 3);
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1);
     assert.equal(db.pragma('journal_mode', { simple: true }).toLowerCase(), 'wal');
 
