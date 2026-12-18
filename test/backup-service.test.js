@@ -125,6 +125,50 @@ test('restore validates a staged database and replaces business files without re
   }
 });
 
+test('failed restore installation rolls back the database, settings, and uploads', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-backup-test-'));
+  const userDataPath = path.join(root, 'appdata');
+  const databasePath = path.join(userDataPath, 'data', 'pos.sqlite');
+  const db = openSqliteDatabase(databasePath);
+  try {
+    fs.mkdirSync(path.join(userDataPath, 'uploads'), { recursive: true });
+    fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({ shop: 'At backup' }));
+    fs.writeFileSync(path.join(userDataPath, 'uploads', 'product.jpg'), 'at-backup');
+    db.prepare('INSERT INTO categories (name, description) VALUES (?, ?)').run('At backup', '');
+    const backup = await createBackup({
+      db,
+      userDataPath,
+      destinationParent: path.join(root, 'backups'),
+    });
+
+    fs.writeFileSync(path.join(userDataPath, 'settings.json'), JSON.stringify({ shop: 'Current' }));
+    fs.writeFileSync(path.join(userDataPath, 'uploads', 'product.jpg'), 'current');
+    db.prepare('INSERT INTO categories (name, description) VALUES (?, ?)').run('Current', '');
+    const restore = prepareBackupRestore({ backupPath: backup.path, userDataPath });
+    fs.rmSync(path.join(restore.staging, 'settings.json'));
+    db.close();
+
+    assert.throws(
+      () => installBackupRestore({ staging: restore.staging, userDataPath }),
+      /previous application data was restored/
+    );
+
+    const recoveredDb = openSqliteDatabase(databasePath);
+    try {
+      assert.equal(recoveredDb.prepare('SELECT 1 FROM categories WHERE name = ?').get('Current') != null, true);
+      assert.equal(recoveredDb.prepare('SELECT 1 FROM categories WHERE name = ?').get('At backup') != null, true);
+    } finally {
+      recoveredDb.close();
+    }
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(userDataPath, 'settings.json'), 'utf8')), { shop: 'Current' });
+    assert.equal(fs.readFileSync(path.join(userDataPath, 'uploads', 'product.jpg'), 'utf8'), 'current');
+    assert.equal(fs.existsSync(restore.staging), false);
+  } finally {
+    if (db.open) db.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('backup retention removes only expired application backup directories', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pos-backup-test-'));
   const userDataPath = path.join(root, 'appdata');

@@ -11,7 +11,7 @@
 - Desktop authentication uses bcryptjs and JWT with role checks and token-version invalidation. Electron creates the JWT secret and protects it with Windows `safeStorage`; web-edition configuration remains environment-based.
 - The MySQL web edition uses browser printing. The desktop branch now adds printer enumeration, separate invoice/label printer settings, native Electron print actions, and a test-print page; physical-device output remains unverified.
 - Browser `localStorage` currently holds authentication state, the in-progress cart, and print preferences. It is not the authoritative store for completed business records.
-- `npm run build` succeeds. The new automated suite currently covers SQLite schema setup, path handling, foreign keys, exact integer money storage, integrity checks, migration repeatability, and transaction rollback. API feature and Electron tests do not exist yet.
+- The automated Node test suite covers SQLite setup/migrations, API setup/auth/RBAC, catalog and commerce workflows, exact-money reports, MySQL importer behavior with a mock source, backup integrity/restore rollback, printer option authorization, and desktop persistence. Installed-app smoke runs additionally exercise first-run, restart/login, local backup, and the startup recovery marker.
 
 ## Implementation checklist
 
@@ -107,7 +107,9 @@ The desktop app factory is not yet selected by an Electron runtime. The desktop 
 - [x] Add native installed-printer enumeration, separate saved invoice/label destinations, native print preview/dialog, silent invoice reprint, test-print page, receipt/label media sizing, and custom label dimensions.
 - [x] Add focused tests for printer/role selection, unavailable devices, dimensions, and Electron print option shapes.
 - [ ] Validate physical printer output, driver media sizes, USB HID scanner behavior, and silent-print handling on retail hardware.
-- [ ] Exercise the complete interactive restore/recovery workflow, simulated process interruption, external-drive restore, automatic daily schedule, and retention against real user backup directories.
+- [x] Simulate interrupted restore startup using an isolated installed-app profile; verify safety-snapshot recovery, marker/staging cleanup, preserved business data, and SQLite integrity.
+- [x] Force a staged restore replacement failure and verify rollback restores the active database, settings, and uploads.
+- [ ] Exercise the complete interactive restore UI, external-drive restore, automatic daily schedule, and retention against real user backup directories.
 - [ ] Address product variants only if added as an explicitly scoped feature; the current web schema has no size/color model.
 
 ### Phase 6 — Windows distribution and release verification (installer generated; release verification in progress)
@@ -115,28 +117,47 @@ The desktop app factory is not yet selected by an Electron runtime. The desktop 
 - [x] Configure electron-builder and NSIS for Windows x64, icon, product/application ID, shortcuts, configurable installation path, and data-preserving uninstall.
 - [x] Select Electron 42.11.18 because `better-sqlite3@12.11.1` publishes the matching Windows x64 Electron ABI 146 binary; verify and package that prebuilt binary without requiring Visual Studio on the build host.
 - [x] Build the unpacked Windows x64 application and execute the isolated Electron window/preload smoke test.
-- [x] Generate `dist/POS-Setup-x64.exe` with electron-builder and NSIS; build-time smoke test launches the packaged app, checks the isolated first-run API, local CSS/barcode resources, and secure preload.
-- [ ] Install/uninstall/update on a clean Windows 10/11 machine without Node.js, MySQL, or internet access and verify user-data retention.
-- [ ] Run API/desktop workflows for setup, RBAC, CRUD, stock, checkout/rollback/void, reports, restart persistence, backup/restore, printing, and migration.
-- [ ] Mark physical printer/scanner and unsigned-installer SmartScreen behavior according to tests actually performed.
+- [x] Generate the final `dist/POS-Setup-x64.exe` with electron-builder and NSIS after fixing packaged printer enumeration; build-time smoke test launches the packaged app and checks first-run, offline login, authenticated printer enumeration, backup IPC, secure preload, and the external-request blocker.
+- [x] Install the final installer to a separate isolated directory and run three smoke repetitions with the child `PATH` restricted to `System32`; first-run, login, backup, and the external-request check passed in all three.
+- [ ] Resolve intermittent printer-list IPC delivery in the installed application. The Windows query returned four printers in each repetition, but only one renderer response arrived; two smoke runs timed out.
+- [x] Install the 1.0.0 installer on the current Windows host into an isolated location; launch the packaged app with its process `PATH` restricted to `System32`; verify first-run, restart/login, and local backup.
+- [x] Upgrade the isolated install from 1.0.0 to 1.0.1; verify the SQLite file is unchanged before launch, then launch and confirm sign-in/data persistence.
+- [x] Uninstall and reinstall 1.0.1; verify the isolated database hash survives both operations and the app can still start.
+- [ ] Repeat upgrade, uninstall, and reinstall using the final rebuilt installer bytes. The earlier lifecycle checks used the prior 1.0.1 build; the final build received a fresh isolated install and packaged smoke test.
+- [ ] Repeat install/update/uninstall on a clean Windows 10/11 machine without Node.js, MySQL, or internet access. This host had Node.js installed; MySQL and Docker were unavailable.
+- [x] Run automated API workflows for setup, RBAC, product/category CRUD, checkout/stock deduction, transaction rollback, sale void/stock restoration, expenses, reports, and importer rollback.
+- [x] Document that physical printer/scanner acceptance and the SmartScreen prompt were not verified; record the final installer as unsigned.
+- [x] Run the full automated suite after final changes (`npm test`: 22/22 passed) and review production and build-time dependency advisories.
+- [x] In Electron smoke mode, block all HTTP/HTTPS/WebSocket requests except the app's loopback origin; no external requests were observed during setup, login, printer enumeration, or backup.
+- [ ] Disable network adapters and verify the full interactive application with all adapters offline. This was not attempted on the shared validation host.
 
 The desktop developer workflow targets Node.js 22.12+ (the Electron package requirement); the existing web edition continues to declare Node.js 20+ support. The Electron native-module rebuild script downloads the release-published Electron ABI binary, and `npm run desktop:restore-native` restores the Node.js ABI for running the existing Node test suite.
 
-Verification run for the Electron/runtime and packaging milestone:
+Verification run for the final Electron/runtime and packaging milestone:
 
-- `npm test` — 19 tests passed, including backup/restore round-trip, retention, shop settings/RBAC, print-option authorization, database migrations, importer, and commerce transactions.
-- `npm run build` — passed. Tailwind emitted only its existing outdated `caniuse-lite` advisory.
-- `npm run desktop:smoke` — passed with Electron 42.11.18 and `better-sqlite3` ABI 146; verified first-run setup, local settings/printer-test assets, authenticated backup IPC, printer-enumeration IPC, secure preload, and persisted encrypted-secret handling.
-- `npm run desktop:dist` — passed; generated `dist/POS-Setup-x64.exe` (115,252,665 bytes; SHA-256 `72E971733CDA1295B1BABD9FB3386EA2CBFB1A017EA52C3592F31CC8A3C93388`). Electron-builder smoke-launched the packaged app.
-- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
-- `npm audit --omit=dev` — 0 production dependency vulnerabilities. Full development dependency audit reports 13 advisories in build tooling (12 moderate, 1 high); these are not in the production dependency set.
+- `npm test` — 22 tests passed after final changes, including backup/restore rollback, desktop backend persistence, mocked MySQL import, exact-money commerce, transaction rollback, and printer discovery timeout handling.
+- `npm run build` — passed. Tailwind emitted the existing outdated `caniuse-lite` advisory.
+- `npm run desktop:smoke` — passed with Electron 42.11.18 and `better-sqlite3` ABI 146; verified first-run setup, offline login, printer enumeration IPC, authenticated backup IPC, secure preload, and encrypted-secret handling.
+- `npm run desktop:dist` — passed after final printer discovery changes; electron-builder launched the packaged app and verified setup, login, printer enumeration, backup, and no external network requests.
+- Final installer: `dist/POS-Setup-x64.exe`, 115,254,659 bytes; SHA-256 `8D2F9ED3FEE9E9CBD0A9299ADF66AA20C2AB4BB266D7077D9C176F24EA9437A2`. The final artifact was installed to a separate isolated directory (NSIS exit code 0) and its installed executable ran three smoke repetitions with its child `PATH` restricted to `System32`. Setup, login, backup, and the external-request check passed in all three; printer-list IPC returned once and timed out twice.
+- `npm audit --omit=dev` — 0 production dependency vulnerabilities. Full `npm audit` reports 13 build-tool dependency advisories (12 moderate, 1 high); the available forced fix downgrades `electron-builder` to 24.13.3, so no incompatible major downgrade was applied. Build-chain risk remains.
+- `Get-AuthenticodeSignature dist\POS-Setup-x64.exe` — `NotSigned`; no signing certificate or publisher identity was available.
 - `git diff --check` — passed.
 
 The generated installer is unsigned (`Get-AuthenticodeSignature` previously reported `NotSigned`); no publisher identity or signing certificate was provided. The local smoke test is not a clean-machine installation/update/uninstall test. Windows `safeStorage` protects the generated JWT secret at rest. Manual/daily backup and restore, printer enumeration/printing, and editable shop settings are implemented, but interactive restore recovery, physical printer/scanner behavior, real MySQL fixture migration, and clean-machine update/uninstall remain unverified.
+
+Earlier release lifecycle validation on the current Windows host:
+
+- NSIS install, upgrade from 1.0.0 to 1.0.1, uninstall, and reinstall were performed in a unique temporary install/profile. The application executable launched after each install and its restricted child `PATH` contained only `System32`; no Node.js or MySQL executable was available to the app.
+- The installed app completed first-run setup, subsequent authentication, and local backup creation. A seeded isolated business-category record and the encrypted-secret file remained after upgrade/uninstall/reinstall.
+- A simulated interrupted restore on the installed 1.0.1 app recovered its pre-restore safety backup at startup; the interrupted record and marker were removed and `PRAGMA integrity_check` returned `ok`.
+- This is not a clean OS test or a test with Windows network adapters disabled. MySQL client/server and Docker were unavailable, so only the importer mock-source suite was run.
+- These lifecycle checks predate the final printer discovery implementation. The final rebuilt installer was separately installed and smoke-launched, but its upgrade/uninstall sequence has not been repeated.
+- The final installed app's Windows CIM printer query returned four devices in all three repetitions, but only one result reached the renderer. The other two exceeded the smoke IPC deadline. Native printer enumeration is therefore not verified as reliable in the packaged UI.
 
 ## Compatibility and safety decisions
 
 - The current MySQL web edition remains the default. The SQLite schema and API are used only by the separate Electron desktop runtime.
 - No existing MySQL database is automatically imported, reset, or deleted. Import must be an explicit user-triggered operation.
 - SQLite stores currency in integer minor units. Percentage values use integer hundredths of a percentage point so a value such as `7.25%` is represented exactly; route conversion and rounding policy must be migrated and tested before enabling SQLite checkout.
-- Installer generation is verified, but production readiness, network-disabled operation, and hardware support are not claimed until their remaining checklist items have been implemented and verified.
+- Installer generation and a fresh isolated installation are verified, but production readiness, full network-disabled operation, a real MySQL-source migration, clean-machine lifecycle behavior, and hardware support are not claimed until the remaining checklist items have been implemented and verified.

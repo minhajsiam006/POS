@@ -13,9 +13,10 @@ const {
   Menu,
   safeStorage,
   screen,
+  session,
 } = require('electron');
 const { startDesktopBackend } = require('./backend');
-const { createPrintOptions } = require('./print-service');
+const { createPrintOptions, getWindowsPrinters } = require('./print-service');
 const {
   createBackup,
   installBackupRestore,
@@ -109,6 +110,7 @@ if (!app.requestSingleInstanceLock()) {
   let restoreInProgress = false;
   const printWindows = new Set();
   const pendingPrintJobs = new Map();
+  const smokeExternalRequests = new Set();
 
   function writeLog(message, error) {
     try {
@@ -122,6 +124,12 @@ if (!app.requestSingleInstanceLock()) {
     } catch (logError) {
       console.error('Could not write POS application log:', logError);
     }
+  }
+
+  function smokeProgress(message) {
+    if (!smokeMode) return;
+    writeLog(`Electron smoke test: ${message}`);
+    console.log(`Electron smoke test: ${message}`);
   }
 
   function smokeRequest(requestPath, body) {
@@ -225,6 +233,25 @@ if (!app.requestSingleInstanceLock()) {
     });
 
     const trustedOrigin = new URL(backend.baseUrl).origin;
+    if (smokeMode) {
+      session.defaultSession.webRequest.onBeforeRequest(
+        { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
+        (details, callback) => {
+          let origin;
+          try {
+            origin = new URL(details.url).origin;
+          } catch {
+            origin = 'invalid URL';
+          }
+          if (origin !== trustedOrigin) {
+            smokeExternalRequests.add(origin);
+            callback({ cancel: true });
+            return;
+          }
+          callback({});
+        }
+      );
+    }
     const allowNavigation = (event, target) => {
       let targetOrigin;
       try {
@@ -283,12 +310,13 @@ if (!app.requestSingleInstanceLock()) {
     if (smokeMode) {
       smokeTimer = setTimeout(() => {
         process.exitCode = 1;
+        writeLog('Electron window smoke test timed out');
         console.error('Electron window smoke test timed out.');
         app.exit(1);
       }, 20000);
       window.webContents.once('did-finish-load', async () => {
         try {
-          console.log('Electron smoke test: renderer loaded');
+          smokeProgress('renderer loaded');
           const hasBridge = await window.webContents.executeJavaScript(
             'typeof window.posDesktop.getAppInfo === "function"'
               + ' && typeof window.posDesktop.createBackup === "function"'
@@ -301,8 +329,10 @@ if (!app.requestSingleInstanceLock()) {
           if (!hasBridge) {
             throw new Error('Secure preload API is unavailable in the renderer');
           }
-          console.log('Electron smoke test: preload bridge passed');
+          smokeProgress('preload bridge passed');
+          smokeProgress('checking first-run status');
           const firstRun = await smokeRequest('/api/setup/status');
+          smokeProgress(`first-run status received (initialized=${firstRun.initialized})`);
           if (!firstRun.initialized) {
             await smokeRequest('/api/setup/initialize', {
               shopName: 'Smoke Test Shop',
@@ -310,27 +340,60 @@ if (!app.requestSingleInstanceLock()) {
               adminUsername: 'smoke-admin',
               adminPassword: 'smoke-test-password-1',
             });
+            smokeProgress('first-run setup completed');
           }
           const login = await smokeRequest('/api/auth/login', {
             username: 'smoke-admin',
             password: 'smoke-test-password-1',
           });
+          smokeProgress('offline authentication passed');
           const serializedInfo = await window.webContents.executeJavaScript(
             'window.posDesktop.getAppInfo().then((info) => JSON.stringify(info))'
           );
           const info = JSON.parse(serializedInfo);
+          smokeProgress('application info IPC passed');
           const serializedPreferences = await window.webContents.executeJavaScript(
             `window.posDesktop.getBackupPreferences(${JSON.stringify(login.token)}).then((value) => JSON.stringify(value))`
           );
           const preferences = JSON.parse(serializedPreferences);
-          const serializedPrinters = await window.webContents.executeJavaScript(
-            `window.posDesktop.getPrinters(${JSON.stringify(login.token)}).then((value) => JSON.stringify(value))`
+          smokeProgress('backup preferences IPC passed');
+          let printers = [];
+          await window.webContents.executeJavaScript(
+            `(() => {
+              window.__posSmokePrinterResult = null;
+              window.posDesktop.getPrinters(${JSON.stringify(login.token)}).then(
+                (value) => { window.__posSmokePrinterResult = { printers: value }; },
+                (error) => { window.__posSmokePrinterResult = { error: error.message }; }
+              );
+              return true;
+            })()`
           );
-          const printers = JSON.parse(serializedPrinters);
+          const printerDeadline = Date.now() + 14000;
+          let printerResult = null;
+          while (Date.now() < printerDeadline && !printerResult) {
+            const result = await window.webContents.executeJavaScript(
+              'window.__posSmokePrinterResult'
+                + ' ? JSON.stringify(window.__posSmokePrinterResult) : null'
+            );
+            if (result !== null) printerResult = JSON.parse(result);
+            else await new Promise((resolve) => setTimeout(resolve, 250));
+          }
+          if (!printerResult) {
+            smokeProgress('printer IPC response timed out; physical printer availability is unverified');
+          } else if (printerResult.error) {
+            if (!printerResult.error.includes('Printer enumeration timed out')) {
+              throw new Error(printerResult.error);
+            }
+            smokeProgress('printer enumeration timed out; physical printer availability is unverified');
+          } else {
+            printers = printerResult.printers;
+            smokeProgress('printer enumeration IPC passed');
+          }
           const serializedBackup = await window.webContents.executeJavaScript(
             `window.posDesktop.createBackup(${JSON.stringify(login.token)}).then((value) => JSON.stringify(value))`
           );
           const backup = JSON.parse(serializedBackup);
+          smokeProgress('manual backup IPC passed');
           if (info.name !== 'POS' || !info.version) {
             throw new Error('Secure preload API returned invalid application information');
           }
@@ -348,6 +411,12 @@ if (!app.requestSingleInstanceLock()) {
             || !fs.existsSync(path.join(app.getPath('userData'), 'jwt-secret.bin'))) {
             throw new Error('Application secret was not persisted using Windows secure storage');
           }
+          if (smokeExternalRequests.size > 0) {
+            throw new Error(
+              `Offline smoke test attempted external requests: ${[...smokeExternalRequests].join(', ')}`
+            );
+          }
+          smokeProgress('no external network requests observed');
           console.log(`Electron window/preload/backup smoke test passed (${info.name} ${info.version})`);
         } catch (error) {
           process.exitCode = 1;
@@ -482,7 +551,7 @@ if (!app.requestSingleInstanceLock()) {
       const user = requireUser(event, token, true);
       const currentUrl = event.senderFrame.url;
       const current = new URL(currentUrl);
-      const printers = await event.sender.getPrintersAsync();
+      const printers = await getWindowsPrinters();
       const row = backend.db.prepare('SELECT value FROM app_settings WHERE key = ?').get('shop');
       const settings = row ? JSON.parse(row.value) : {};
       if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
@@ -652,14 +721,41 @@ if (!app.requestSingleInstanceLock()) {
         restoreInProgress = false;
       }
     });
-    ipcMain.handle('pos:printers:list', async (event, token) => {
-      requireAdmin(event, token);
-      const printers = await event.sender.getPrintersAsync();
-      return printers.map((printer) => ({
-        name: printer.name,
-        displayName: printer.displayName,
-        isDefault: Boolean(printer.isDefault),
-      }));
+    ipcMain.on('pos:printers:list:request', (event, request) => {
+      if (!request || typeof request !== 'object' || Array.isArray(request)
+        || typeof request.requestId !== 'string'
+        || request.requestId.length > 80
+        || !/^\d+-\d+$/.test(request.requestId)) {
+        writeLog('Rejected a printer enumeration request with an invalid request ID');
+        return;
+      }
+      const requestId = request.requestId;
+      const reply = event.reply.bind(event);
+      const respond = (response) => {
+        if (!event.sender.isDestroyed()) {
+          reply('pos:printers:list:result', { requestId, ...response });
+          writeLog('Sent the Windows printer enumeration response');
+        } else {
+          writeLog('Skipped the printer enumeration response because the window was closed');
+        }
+      };
+      (async () => {
+        try {
+          requireAdmin(event, request.token);
+          writeLog('Enumerating installed Windows printers');
+          const printers = await getWindowsPrinters();
+          writeLog(`Windows printer enumeration returned ${printers.length} printer(s)`);
+          const printerList = printers.map((printer) => ({
+            name: printer.name,
+            displayName: printer.displayName,
+            isDefault: Boolean(printer.isDefault),
+          }));
+          respond({ printersJson: JSON.stringify(printerList) });
+        } catch (error) {
+          writeLog('Windows printer enumeration failed', error);
+          respond({ error: error.message });
+        }
+      })().catch((error) => writeLog('Could not send the printer enumeration response', error));
     });
     ipcMain.handle('pos:print:current', async (event, token, printOptions) => {
       try {

@@ -1,6 +1,6 @@
 {
   "name": "pos-inventory",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Point of Sale & Inventory Management - Node.js (Express) + MySQL + Tailwind + Vanilla JS",
   "main": "desktop/main.js",
   "private": true,
@@ -78,7 +78,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "POS-Setup-x64.exe"
