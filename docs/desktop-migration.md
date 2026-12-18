@@ -35,15 +35,17 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 
 ### Phase 2 — SQLite API and transaction parity (in progress)
 
-- [ ] Introduce explicit database interfaces/adapters and migrate route/business logic without changing web behavior.
-- [ ] Migrate every API route to a tested data-access layer and remove MySQL-only query syntax from the desktop path.
-- [ ] Preserve authentication, authorization, and every existing endpoint's response contract.
+- [ ] Introduce shared database interfaces/repositories to avoid parallel business logic while retaining MySQL web mode.
+- [x] Add a complete SQLite-specific desktop API route set for authentication, setup, settings reads, users, categories, products, stock, sales, expenses, and reports.
+- [x] Keep the original MySQL server and route set unchanged.
+- [x] Preserve role checks for catalog, inventory, sales, expense, report, and user-management operations in the SQLite desktop API.
 - [x] Implement the isolated SQLite commerce service for exact-cent checkout, stock adjustments, sale voiding, and stock restoration as atomic transactions.
 - [x] Add focused tests for transaction rollback, duplicate product cart lines, amount rounding, stock movements, and one-time voiding.
 - [x] Connect catalog, checkout, stock adjustment, sale history, invoice retrieval, and sale voiding to authenticated SQLite HTTP routes.
 - [x] Add isolated API integration coverage for first-run, RBAC, product CRUD/lookup, checkout, stock updates, and sale void.
 - [x] Implement a separate SQLite desktop Express app factory with loopback host/origin checks, health, local static assets, setup status, authentication, password changes, and settings reads.
-- [ ] Port expense, reports, and user-management endpoints; verify all existing endpoint JSON contracts.
+- [x] Port expense, reports, and user-management endpoints.
+- [ ] Expand contract tests to every edge case and full parity response shape; hardware and UI workflows remain unverified.
 
 ### Phase 3 — Data migration (not started)
 
@@ -52,13 +54,13 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 
 Verification run for the current API slice:
 
-- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, product/category CRUD, lookup and cashier cost-price hiding, checkout, sale void, stock adjustment and movement history, host/origin validation).
+- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, product/category CRUD, lookup and cashier cost-price hiding, checkout, sale void, stock adjustment/history, expense listing/creation, all report endpoints, user creation/self-protection, host/origin validation).
 - `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
 - `git diff --check` — passed.
 
-Changed files: `server/database/sqlite-catalog-routes.js`, `server/database/sqlite-sales-stock-routes.js`, `server/database/sqlite-commerce.js`, `server/desktop-app.js`, and the desktop integration/commerce tests.
+Changed files: `server/database/sqlite-admin-routes.js`, `server/database/sqlite-report-routes.js`, `server/desktop-app.js`, `test/desktop-app.test.js`, and the implementation checklist.
 
-The desktop app factory is not yet selected by an Electron runtime. Expense/report/user routes and MySQL import are incomplete; the original MySQL server remains unchanged and is still the only complete API.
+The desktop app factory is not yet selected by an Electron runtime. The desktop route code currently has separate SQLite and MySQL implementations; shared data-access abstraction and comprehensive contract parity tests remain outstanding.
 
 ### Phase 4 — Electron and first-run (in progress)
 

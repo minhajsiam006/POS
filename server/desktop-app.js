@@ -12,6 +12,8 @@ const JSBARCODE_DIR = path.dirname(require.resolve('jsbarcode/dist/JsBarcode.all
 const { registerCatalogRoutes } = require('./database/sqlite-catalog-routes');
 const { registerSalesStockRoutes } = require('./database/sqlite-sales-stock-routes');
 const { createSqliteCommerce } = require('./database/sqlite-commerce');
+const { registerAdminRoutes } = require('./database/sqlite-admin-routes');
+const { registerReportRoutes } = require('./database/sqlite-report-routes');
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-user-password', 10);
 
 function isLoopback(address) {
@@ -239,6 +241,8 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
 
   registerCatalogRoutes(app, db, authenticate, authorize);
   registerSalesStockRoutes(app, db, commerce, authenticate, authorize);
+  registerAdminRoutes(app, db, authenticate, authorize);
+  registerReportRoutes(app, db, authenticate, authorize);
   app.use('/vendor/jsbarcode', express.static(JSBARCODE_DIR, { maxAge: '30d', immutable: true }));
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: 0 }));
   app.use((_req, res) => res.status(404).json({ error: { message: 'Not found' } }));

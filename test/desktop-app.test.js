@@ -218,12 +218,92 @@ test('first-run setup creates one admin and supports offline login and settings'
     assert.equal((await voidResponse.json()).data.status, 'void');
     assert.equal(db.prepare('SELECT stock_quantity FROM products WHERE id = ?').get(product.id).stock_quantity, 5);
 
+    const activeSaleResponse = await fetch(`${baseUrl}/api/sales`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({
+        items: [{ product_id: product.id, quantity: 1 }],
+        payment_method: 'cash',
+      }),
+    });
+    assert.equal(activeSaleResponse.status, 201);
+
+    const expenseDate = new Date().toISOString().slice(0, 10);
+    const expenseCategoryResponse = await fetch(`${baseUrl}/api/expenses/categories`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const rentCategory = (await expenseCategoryResponse.json()).data.find((item) => item.name === 'Rent');
+    const expenseResponse = await fetch(`${baseUrl}/api/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({
+        title: 'Shop utilities',
+        amount: '3.25',
+        expense_date: expenseDate,
+        category_id: rentCategory.id,
+        payment_method: 'cash',
+        reference: 'UTIL-1',
+      }),
+    });
+    assert.equal(expenseResponse.status, 201);
+    assert.equal((await expenseResponse.json()).data.amount, 3.25);
+
+    const expenseList = await fetch(`${baseUrl}/api/expenses?from=${expenseDate}&to=${expenseDate}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    assert.equal((await expenseList.json()).summary.amount, 3.25);
+
+    const reportParams = `from=${expenseDate}&to=${expenseDate}`;
+    const summaryResponse = await fetch(`${baseUrl}/api/reports/summary?${reportParams}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const summary = (await summaryResponse.json()).data;
+    assert.equal(summary.sales_count, 1);
+    assert.equal(summary.gross_sales, 19.99);
+    assert.equal(summary.cogs, 12.34);
+    assert.equal(summary.gross_profit, 7.65);
+    assert.equal(summary.expenses, 3.25);
+    assert.equal(summary.net_profit, 4.4);
+    assert.equal(summary.void_count, 1);
+    assert.equal(summary.void_total, 38.93);
+
+    const dailyResponse = await fetch(`${baseUrl}/api/reports/daily?${reportParams}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const daily = (await dailyResponse.json()).data[0];
+    assert.equal(daily.revenue, 19.99);
+    assert.equal(daily.gross_profit, 7.65);
+    assert.equal(daily.expenses, 3.25);
+    assert.equal(daily.net_profit, 4.4);
+
+    const topProducts = await fetch(`${baseUrl}/api/reports/top-products?${reportParams}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const topProduct = (await topProducts.json()).data[0];
+    assert.equal(topProduct.revenue, 19.99);
+    assert.equal(topProduct.profit, 7.65);
+
+    const breakdown = await fetch(`${baseUrl}/api/reports/breakdown?${reportParams}`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const breakdownData = (await breakdown.json()).data;
+    assert.equal(breakdownData.payments[0].total, 19.99);
+    assert.equal(breakdownData.expenses[0].category, 'Rent');
+
+    const dashboard = await fetch(`${baseUrl}/api/reports/dashboard`, {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    const dashboardData = (await dashboard.json()).data;
+    assert.equal(dashboardData.today.revenue, 19.99);
+    assert.equal(dashboardData.today.expenses, 3.25);
+    assert.equal(dashboardData.inventory.stock_value, 49.36);
+
     const movementHistory = await fetch(`${baseUrl}/api/stock/movements?product_id=${product.id}`, {
       headers: { Authorization: `Bearer ${auth.token}` },
     });
     const movementData = await movementHistory.json();
     assert.equal(movementHistory.status, 200);
-    assert.equal(movementData.pagination.total, 4);
+    assert.equal(movementData.pagination.total, 5);
 
     const deleteProduct = await fetch(`${baseUrl}/api/products/${product.id}`, {
       method: 'DELETE',
@@ -238,6 +318,29 @@ test('first-run setup creates one admin and supports offline login and settings'
     });
     assert.equal(deleteCategory.status, 204);
     assert.equal(db.prepare('SELECT category_id FROM products WHERE id = ?').get(product.id).category_id, null);
+
+    const userCreate = await fetch(`${baseUrl}/api/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({
+        name: 'Stock Manager',
+        username: 'stockmgr',
+        email: 'stock@example.test',
+        role: 'stock_manager',
+        password: 'stock-password-123',
+      }),
+    });
+    assert.equal(userCreate.status, 201);
+    const createdUser = (await userCreate.json()).data;
+    assert.equal(createdUser.role, 'stock_manager');
+    assert.equal('password_hash' in createdUser, false);
+
+    const selfDemotion = await fetch(`${baseUrl}/api/users/${auth.user.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${auth.token}` },
+      body: JSON.stringify({ name: 'Owner', role: 'cashier', is_active: true }),
+    });
+    assert.equal(selfDemotion.status, 400);
 
     const cashierHash = bcrypt.hashSync('cashier-password-123', 4);
     db.prepare(
