@@ -15,7 +15,7 @@ test('SQLite migrations are repeatable and preserve exact minor-unit values', ()
   try {
     db = openSqliteDatabase(filename);
     const migrationCount = db.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get().count;
-    assert.equal(migrationCount, 1);
+    assert.equal(migrationCount, 2);
     assert.equal(db.pragma('foreign_keys', { simple: true }), 1);
     assert.equal(db.pragma('journal_mode', { simple: true }).toLowerCase(), 'wal');
 
@@ -43,7 +43,7 @@ test('SQLite migrations are repeatable and preserve exact minor-unit values', ()
     );
     assert.throws(() => {
       db.prepare('INSERT INTO products (name, sku, cost_price_cents) VALUES (?, ?, ?)').run('Bad', 'BAD-1', 12.5);
-    }, /CHECK constraint failed/);
+    }, /invalid product numeric value/);
     verifySqliteIntegrity(db);
     db.close();
     db = openSqliteDatabase(filename);

@@ -33,13 +33,24 @@ Verification run for this phase:
 
 Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/001_initial.sql`, `server/database/sqlite.js`, `test/sqlite-database.test.js`, `README.md`, and this document.
 
-### Phase 2 — SQLite API and transaction parity (not started)
+### Phase 2 — SQLite API and transaction parity (in progress)
 
 - [ ] Introduce explicit database interfaces/adapters and migrate route/business logic without changing web behavior.
 - [ ] Migrate every API route to a tested data-access layer and remove MySQL-only query syntax from the desktop path.
 - [ ] Preserve authentication, authorization, and every existing endpoint's response contract.
-- [ ] Implement checkout, stock adjustment, sale void, and related ledger writes as atomic SQLite transactions.
-- [ ] Add isolated integration tests for all migrated API workflows.
+- [x] Implement the isolated SQLite commerce service for exact-cent checkout, stock adjustments, sale voiding, and stock restoration as atomic transactions.
+- [x] Add focused tests for transaction rollback, duplicate product cart lines, amount rounding, stock movements, and one-time voiding.
+- [ ] Connect the commerce service to authenticated HTTP routes and add isolated API integration tests.
+
+Verification run for this milestone:
+
+- `npm test` — 5 tests passed (SQLite initialization/migration plus commerce transaction cases).
+- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
+- `git diff --check` — passed.
+
+Changed files: `database/migrations/sqlite/002_integer_money_limits.sql`, `server/database/sqlite-commerce.js`, `test/sqlite-commerce.test.js`, and `test/sqlite-database.test.js`.
+
+The commerce service is not currently called by `server/app.js`; checkout and stock APIs still use MySQL.
 
 ### Phase 3 — Data migration (not started)
 
