@@ -192,7 +192,7 @@ function createSqliteCommerce(db) {
     return { id: saleId, restoredProductCount: items.length };
   });
 
-  const adjustmentTransaction = db.transaction((userId, type, items, note) => {
+  const adjustmentTransaction = db.transaction((userId, type, items, note, updateCost) => {
     assertInteger(userId, 'User id', 1);
     if (!['purchase', 'return', 'adjustment', 'damage'].includes(type)) {
       throw new CommerceError(400, 'Invalid movement type');
@@ -225,7 +225,7 @@ function createSqliteCommerce(db) {
       const after = product.stock_quantity + delta;
       if (!Number.isSafeInteger(after) || after < 0) throw new CommerceError(400, `"${product.name}" would have an invalid stock level`);
       db.prepare('UPDATE products SET stock_quantity = ? WHERE id = ?').run(after, productId);
-      if (type === 'purchase' && item.unitCostCents != null) {
+      if (type === 'purchase' && updateCost && item.unitCostCents != null) {
         db.prepare('UPDATE products SET cost_price_cents = ? WHERE id = ?').run(item.unitCostCents, productId);
       }
       db.prepare(
@@ -233,7 +233,7 @@ function createSqliteCommerce(db) {
           (product_id, user_id, type, quantity, stock_before, stock_after, unit_cost_cents, note)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(productId, userId, type, delta, product.stock_quantity, after, item.unitCostCents, note || null);
-      result.push({ productId, stockBefore: product.stock_quantity, stockAfter: after });
+      result.push({ productId, name: product.name, stockBefore: product.stock_quantity, stockAfter: after });
     }
     return result;
   });
@@ -245,8 +245,8 @@ function createSqliteCommerce(db) {
     voidSale(saleId, userId, reason) {
       return voidTransaction.immediate(saleId, userId, reason);
     },
-    adjustStock(userId, type, items, note) {
-      return adjustmentTransaction.immediate(userId, type, items, note);
+    adjustStock(userId, type, items, note, updateCost = false) {
+      return adjustmentTransaction.immediate(userId, type, items, note, updateCost);
     },
   };
 }

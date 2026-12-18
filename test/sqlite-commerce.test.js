@@ -76,6 +76,15 @@ test('failed checkout and stock adjustment roll back every affected record', () 
     ), (error) => error instanceof CommerceError && error.status === 400);
     assert.equal(f.db.prepare('SELECT stock_quantity FROM products WHERE id = ?').get(availableId).stock_quantity, 4);
     assert.equal(f.db.prepare('SELECT COUNT(*) AS count FROM stock_movements').get().count, 0);
+
+    f.commerce.adjustStock(f.userId, 'purchase', [
+      { productId: availableId, quantity: 1, unitCostCents: 1500 },
+    ], null, false);
+    assert.equal(f.db.prepare('SELECT cost_price_cents FROM products WHERE id = ?').get(availableId).cost_price_cents, 1000);
+    f.commerce.adjustStock(f.userId, 'purchase', [
+      { productId: availableId, quantity: 1, unitCostCents: 1500 },
+    ], null, true);
+    assert.equal(f.db.prepare('SELECT cost_price_cents FROM products WHERE id = ?').get(availableId).cost_price_cents, 1500);
   } finally {
     f.db.close();
     fs.rmSync(f.directory, { recursive: true, force: true });

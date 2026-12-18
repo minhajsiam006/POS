@@ -9,6 +9,9 @@ const rateLimit = require('express-rate-limit');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const JSBARCODE_DIR = path.dirname(require.resolve('jsbarcode/dist/JsBarcode.all.min.js'));
+const { registerCatalogRoutes } = require('./database/sqlite-catalog-routes');
+const { registerSalesStockRoutes } = require('./database/sqlite-sales-stock-routes');
+const { createSqliteCommerce } = require('./database/sqlite-commerce');
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-user-password', 10);
 
 function isLoopback(address) {
@@ -38,6 +41,7 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
   }
 
   const app = express();
+  const commerce = createSqliteCommerce(db);
   app.disable('x-powered-by');
   app.locals.httpServer = null;
   app.use(validateLocalRequest);
@@ -96,6 +100,13 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
     req.user = user;
     next();
   };
+  const authorize = (...roles) => (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: { message: 'Authentication required' } });
+    if (!roles.includes(req.user.role)) return res.status(403).json({ error: { message: 'Forbidden' } });
+    next();
+  };
+  app.locals.authenticate = authenticate;
+  app.locals.authorize = authorize;
 
   app.get('/api/health', (_req, res) => {
     db.prepare('SELECT 1').get();
@@ -226,6 +237,8 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
     res.json({ data: getSetting('shop') || { ...shopDefaults, currency: '৳', currencyCode: 'BDT' } });
   });
 
+  registerCatalogRoutes(app, db, authenticate, authorize);
+  registerSalesStockRoutes(app, db, commerce, authenticate, authorize);
   app.use('/vendor/jsbarcode', express.static(JSBARCODE_DIR, { maxAge: '30d', immutable: true }));
   app.use(express.static(PUBLIC_DIR, { extensions: ['html'], maxAge: 0 }));
   app.use((_req, res) => res.status(404).json({ error: { message: 'Not found' } }));
@@ -236,16 +249,18 @@ function createDesktopApp({ db, jwtSecret, shopDefaults = {} }) {
     if (error.type === 'entity.too.large') {
       return res.status(413).json({ error: { message: 'Request body too large' } });
     }
-    console.error('Desktop API error:', error);
-    res.status(500).json({ error: { message: 'An unexpected local application error occurred' } });
+    const knownStatus = Number.isInteger(error.status) && error.status >= 400 && error.status <= 599;
+    const status = knownStatus
+      ? error.status
+      : error.code === 'SQLITE_CONSTRAINT_UNIQUE' ? 409
+        : error.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' || error.code === 'SQLITE_CONSTRAINT_CHECK' ? 400
+          : 500;
+    if (status >= 500) console.error('Desktop API error:', error);
+    res.status(status).json({
+      error: { message: status === 500 ? 'An unexpected local application error occurred' : error.message },
+    });
   });
 
-  app.locals.authenticate = authenticate;
-  app.locals.authorize = (...roles) => (req, res, next) => {
-    if (!req.user) return res.status(401).json({ error: { message: 'Authentication required' } });
-    if (!roles.includes(req.user.role)) return res.status(403).json({ error: { message: 'Forbidden' } });
-    next();
-  };
   return app;
 }
 

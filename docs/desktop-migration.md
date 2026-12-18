@@ -40,9 +40,10 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 - [ ] Preserve authentication, authorization, and every existing endpoint's response contract.
 - [x] Implement the isolated SQLite commerce service for exact-cent checkout, stock adjustments, sale voiding, and stock restoration as atomic transactions.
 - [x] Add focused tests for transaction rollback, duplicate product cart lines, amount rounding, stock movements, and one-time voiding.
-- [ ] Connect the commerce service to authenticated HTTP routes and add isolated API integration tests.
+- [x] Connect catalog, checkout, stock adjustment, sale history, invoice retrieval, and sale voiding to authenticated SQLite HTTP routes.
+- [x] Add isolated API integration coverage for first-run, RBAC, product CRUD/lookup, checkout, stock updates, and sale void.
 - [x] Implement a separate SQLite desktop Express app factory with loopback host/origin checks, health, local static assets, setup status, authentication, password changes, and settings reads.
-- [ ] Port product/category/stock/sale/expense/report/user endpoints and verify their existing JSON contracts.
+- [ ] Port expense, reports, and user-management endpoints; verify all existing endpoint JSON contracts.
 
 ### Phase 3 — Data migration (not started)
 
@@ -51,13 +52,13 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 
 Verification run for the current API slice:
 
-- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, host/origin validation).
+- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, product/category CRUD, lookup and cashier cost-price hiding, checkout, sale void, stock adjustment and movement history, host/origin validation).
 - `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
 - `git diff --check` — passed.
 
-Changed files: `database/migrations/sqlite/003_app_settings.sql`, `server/desktop-app.js`, `public/setup.html`, `public/js/pages/setup.js`, `public/js/pages/login.js`, `test/desktop-app.test.js`, and `test/sqlite-database.test.js`.
+Changed files: `server/database/sqlite-catalog-routes.js`, `server/database/sqlite-sales-stock-routes.js`, `server/database/sqlite-commerce.js`, `server/desktop-app.js`, and the desktop integration/commerce tests.
 
-The desktop app factory is not yet selected by an Electron runtime. Checkout/stock services are not yet connected to this app's HTTP routes; the original MySQL server remains unchanged and is still the only complete API.
+The desktop app factory is not yet selected by an Electron runtime. Expense/report/user routes and MySQL import are incomplete; the original MySQL server remains unchanged and is still the only complete API.
 
 ### Phase 4 — Electron and first-run (in progress)
 
