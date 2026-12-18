@@ -2,7 +2,7 @@
 
 A complete, live-hosted Point of Sale (POS) and Inventory Management web application built with **HTML, Tailwind CSS, Vanilla JavaScript, Node.js (Express 5), and MySQL 8 (InnoDB)**.
 
-> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. A versioned SQLite schema/initializer and focused database tests are being added, but the running API still uses MySQL. There is not yet an Electron application or Windows installer, and this branch is not production-ready as an offline desktop POS. See [the desktop migration checklist](docs/desktop-migration.md) for audited gaps and phases.
+> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. A versioned SQLite schema, SQLite API/business routes, first-run setup/authentication, transactional commerce operations, and an opt-in MySQL import utility are implemented. The original web app still uses MySQL. There is not yet an Electron runtime or Windows installer, and the conversion is not production-ready. See [the desktop migration checklist](docs/desktop-migration.md) for current verification and remaining work.
 
 ## Features
 
@@ -117,6 +117,18 @@ npm run dev     # development (auto-reload)
 npm start       # production
 ```
 Open `http://localhost:3000` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env` (then change the password and remove `ADMIN_PASSWORD` from `.env`).
+
+### Desktop-branch data import helper (not production-certified)
+
+The opt-in importer reads the existing MySQL tables using a read-only transaction and imports them into a new SQLite database. Its automated tests use a mock source; a real MySQL staging migration has not yet been verified. Do not use it against production data until that validation and a recovery plan are complete.
+
+Set `MYSQL_HOST`, `MYSQL_PORT` (optional), `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` in the environment, using a MySQL account with read-only privileges. Then explicitly provide a new SQLite destination:
+
+```powershell
+npm run db:migrate:mysql -- --to "C:\POS\migration-test.sqlite" --confirm-read-only-source
+```
+
+The importer refuses non-empty destinations and repeated imports of the same source. Optional shop settings come from `SHOP_*`, `CURRENCY_SYMBOL`, `CURRENCY_CODE`, `DEFAULT_TAX_RATE`, `RECEIPT_WIDTH`, and `RECEIPT_FOOTER`. Never put production credentials in source control.
 
 ---
 

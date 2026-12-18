@@ -15,6 +15,7 @@
     "build": "npm run build:css",
     "test": "node --test",
     "db:init": "node server/scripts/init-db.js",
+    "db:migrate:mysql": "node server/scripts/migrate-mysql-to-sqlite.js",
     "create-admin": "node server/scripts/create-admin.js"
   },
   "dependencies": {

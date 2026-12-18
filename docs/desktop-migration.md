@@ -47,14 +47,37 @@ Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/
 - [x] Port expense, reports, and user-management endpoints.
 - [ ] Expand contract tests to every edge case and full parity response shape; hardware and UI workflows remain unverified.
 
-### Phase 3 — Data migration (not started)
+### Phase 3 — Data migration (implementation complete; live-source validation pending)
 
-- [ ] Build an opt-in MySQL-to-SQLite importer with source/destination validation, exact monetary conversion, ID preservation, and rollback-safe reporting.
-- [ ] Test migration and financial/report totals against isolated fixtures; never mutate the source MySQL database.
+- [x] Build an opt-in MySQL-to-SQLite importer with source/destination validation, exact monetary conversion, ID preservation, and rollback-safe reporting.
+- [x] Import all currently represented business tables in foreign-key order, preserve IDs and timestamps, validate record counts, integer-cent totals, and SQLite integrity.
+- [x] Prevent repeat import of a source fingerprint and reject a non-empty destination; import changes are transactional and failed imports roll back.
+- [x] Add an explicit CLI requiring a destination path and `--confirm-read-only-source`; source connection uses a read-only transaction and never writes to MySQL.
+- [x] Add mock-source tests for successful import, exact financial totals, duplicate prevention, and rollback.
+- [ ] Validate against an isolated real MySQL fixture and verify migrated report parity. No MySQL server or authorized staging database was available; no existing database was accessed.
+
+Verification run for this phase:
+
+- `npm test` — 9 tests passed, including mocked import success, exact cent totals, duplicate prevention, and rollback.
+- `npm run db:migrate:mysql -- --help` — passed; usage is displayed without connecting to a database.
+- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
+- `git diff --check` — passed.
+
+CLI source connection settings use `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE`. Optional shop settings use `SHOP_*`, `CURRENCY_SYMBOL`, `CURRENCY_CODE`, `DEFAULT_TAX_RATE`, `RECEIPT_WIDTH`, and `RECEIPT_FOOTER`. Run only against an isolated source and a new destination, for example:
+
+```powershell
+$env:MYSQL_HOST = "127.0.0.1"
+$env:MYSQL_USER = "read_only_migration_user"
+$env:MYSQL_PASSWORD = "<secret>"
+$env:MYSQL_DATABASE = "pos_staging"
+npm run db:migrate:mysql -- --to "C:\POS\migration-test.sqlite" --confirm-read-only-source
+```
+
+Changed files: `database/migrations/sqlite/004_import_runs.sql`, `server/database/mysql-to-sqlite.js`, `server/scripts/migrate-mysql-to-sqlite.js`, `test/mysql-to-sqlite.test.js`, and `test/sqlite-database.test.js`.
 
 Verification run for the current API slice:
 
-- `npm test` — 7 tests passed (SQLite initialization/migration, commerce transactions, setup/auth HTTP behavior, product/category CRUD, lookup and cashier cost-price hiding, checkout, sale void, stock adjustment/history, expense listing/creation, all report endpoints, user creation/self-protection, host/origin validation).
+- `npm test` — 9 tests passed (SQLite initialization/migration, importer, commerce transactions, setup/auth HTTP behavior, product/category CRUD, lookup and cashier cost-price hiding, checkout, sale void, stock adjustment/history, expense listing/creation, report endpoints, user creation/self-protection, host/origin validation).
 - `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
 - `git diff --check` — passed.
 
