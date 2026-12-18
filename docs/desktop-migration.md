@@ -1,0 +1,76 @@
+# Windows Desktop Migration Plan
+
+## Current audit
+
+- The application has an Express 5 API and serves its existing static HTML/JavaScript interface from `public/`.
+- Database access is directly embedded in route handlers through `mysql2/promise`; there is no repository/data-access abstraction. Checkout, voiding, and stock adjustment depend on MySQL transactions and `SELECT ... FOR UPDATE`.
+- MySQL-specific operations include `NOW()`, `CURDATE()`, date arithmetic and formatting, `INSERT IGNORE`, array expansion for `IN (?)`, and MySQL bulk `VALUES ?` inserts. Reports also depend on MySQL date expressions.
+- Prices are currently MySQL `DECIMAL(12,2)` but are read as JavaScript numbers. Checkout arithmetic uses integer cents in memory; several reports and inventory-value expressions still aggregate decimal values in SQL.
+- The existing schema covers users/roles, categories, single-SKU products, sales/line items, stock movements, and expenses. It does not contain clothing size/color variants or persistent shop/printer settings.
+- Barcode generation/scanning and invoice/label layouts already exist. JsBarcode is served from installed local dependencies and the frontend HTML/JavaScript does not reference remote CDN or font URLs.
+- Authentication uses bcryptjs and JWT with role checks and token-version invalidation. The JWT key and shop settings are currently environment-configured.
+- Printing is browser-based; there is no Electron printer enumeration or native print service. There is no application backup/restore service, uploaded product-image store, first-run setup, Electron main/preload process, or Windows installer.
+- Browser `localStorage` currently holds authentication state, the in-progress cart, and print preferences. It is not the authoritative store for completed business records.
+- `npm run build` succeeds. The new automated suite currently covers SQLite schema setup, path handling, foreign keys, exact integer money storage, integrity checks, migration repeatability, and transaction rollback. API feature and Electron tests do not exist yet.
+
+## Implementation checklist
+
+### Phase 1 — SQLite foundation (complete)
+
+- [x] Add a versioned SQLite schema that preserves the currently represented entities and relationships.
+- [x] Store monetary amounts as integer minor units; preserve percentage inputs using documented scaled integers.
+- [x] Enable foreign keys, WAL, full synchronous durability, and a busy timeout.
+- [x] Add repeatable migrations and database integrity/transaction tests.
+- [x] Keep SQLite initialization isolated; the existing MySQL startup/API path remains the default.
+- [x] Verify `better-sqlite3@12.11.1` declares support for Node 20, 22, 23, 24, 25, and 26; installation and test execution passed on Node 22.20.0.
+
+Verification run for this phase:
+
+- `npm install` — completed; npm reported 0 vulnerabilities.
+- `npm test` — 2 tests passed.
+- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
+- `git diff --check` — passed; Git emitted only line-ending normalization warnings for the JSON files.
+
+Changed files: `package.json`, `package-lock.json`, `database/migrations/sqlite/001_initial.sql`, `server/database/sqlite.js`, `test/sqlite-database.test.js`, `README.md`, and this document.
+
+### Phase 2 — SQLite API and transaction parity (not started)
+
+- [ ] Introduce explicit database interfaces/adapters and migrate route/business logic without changing web behavior.
+- [ ] Migrate every API route to a tested data-access layer and remove MySQL-only query syntax from the desktop path.
+- [ ] Preserve authentication, authorization, and every existing endpoint's response contract.
+- [ ] Implement checkout, stock adjustment, sale void, and related ledger writes as atomic SQLite transactions.
+- [ ] Add isolated integration tests for all migrated API workflows.
+
+### Phase 3 — Data migration (not started)
+
+- [ ] Build an opt-in MySQL-to-SQLite importer with source/destination validation, exact monetary conversion, ID preservation, and rollback-safe reporting.
+- [ ] Test migration and financial/report totals against isolated fixtures; never mutate the source MySQL database.
+
+### Phase 4 — Electron and first-run (not started)
+
+- [ ] Add a secure Electron main process and narrow preload API; disable renderer Node integration and remote navigation.
+- [ ] Start Express on loopback with an ephemeral port, validate host/origin, await health readiness, and stop it cleanly.
+- [ ] Store the SQLite file, settings, uploads, logs, and backups under Electron `userData`; keep install files read-only.
+- [ ] Add first-run shop/admin setup with no default production credentials and persist settings outside browser storage.
+- [ ] Add single-instance enforcement, native menus, window state, and friendly startup/shutdown errors.
+
+### Phase 5 — Offline desktop services (not started)
+
+- [ ] Bundle and verify all renderer assets for offline use.
+- [ ] Implement native printer selection, preview, test printing, receipt/label sizing, and reprint without re-running checkout.
+- [ ] Implement consistent SQLite/full-application backup and restore, pre-restore safety copies, integrity checks, and retention.
+- [ ] Address product variants only if added as an explicitly scoped feature; the current web schema has no size/color model.
+
+### Phase 6 — Windows distribution and release verification (not started)
+
+- [ ] Configure electron-builder and NSIS for Windows x64, including native-module rebuild, icon, metadata, shortcuts, and data-preserving updates/uninstall.
+- [ ] Validate installation and update behavior on a clean Windows 10/11 machine without Node.js, MySQL, or internet access.
+- [ ] Run API/desktop workflows for setup, RBAC, CRUD, stock, checkout/rollback/void, reports, restart persistence, backup/restore, printing, and migration.
+- [ ] Mark physical printer/scanner and unsigned-installer SmartScreen behavior according to tests actually performed.
+
+## Compatibility and safety decisions
+
+- The current MySQL web edition remains the default. The initial SQLite schema is an isolated foundation and is not yet used by the web API.
+- No existing MySQL database is automatically imported, reset, or deleted. Import must be an explicit user-triggered operation.
+- SQLite stores currency in integer minor units. Percentage values use integer hundredths of a percentage point so a value such as `7.25%` is represented exactly; route conversion and rounding policy must be migrated and tested before enabling SQLite checkout.
+- Production readiness, installer generation, offline operation, and hardware support are not claimed until their checklist items have been implemented and verified.

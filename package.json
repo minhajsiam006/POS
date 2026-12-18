@@ -13,10 +13,12 @@
     "build:css": "tailwindcss -i ./src/styles/tailwind.css -o ./public/css/app.css --minify",
     "watch:css": "tailwindcss -i ./src/styles/tailwind.css -o ./public/css/app.css --watch",
     "build": "npm run build:css",
+    "test": "node --test",
     "db:init": "node server/scripts/init-db.js",
     "create-admin": "node server/scripts/create-admin.js"
   },
   "dependencies": {
+    "better-sqlite3": "^12.4.1",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.5",
     "cors": "^2.8.5",

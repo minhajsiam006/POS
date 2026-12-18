@@ -2,6 +2,8 @@
 
 A complete, live-hosted Point of Sale (POS) and Inventory Management web application built with **HTML, Tailwind CSS, Vanilla JavaScript, Node.js (Express 5), and MySQL 8 (InnoDB)**.
 
+> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. A versioned SQLite schema/initializer and focused database tests are being added, but the running API still uses MySQL. There is not yet an Electron application or Windows installer, and this branch is not production-ready as an offline desktop POS. See [the desktop migration checklist](docs/desktop-migration.md) for audited gaps and phases.
+
 ## Features
 
 1. **Authentication & Role-Based Access Control (RBAC)**
