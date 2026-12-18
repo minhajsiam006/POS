@@ -1,238 +1,288 @@
-# POS & Inventory Management System
+<div align="center">
 
-A complete, live-hosted Point of Sale (POS) and Inventory Management web application built with **HTML, Tailwind CSS, Vanilla JavaScript, Node.js (Express 5), and MySQL 8 (InnoDB)**.
+  <img src="landing/og-image.png" alt="POS / retail — Every sale. Every item. In control." width="100%" />
 
-> **Desktop conversion status:** The Windows offline desktop conversion is in preview on `desktop-offline` (version 1.0.1). The SQLite API, transactional POS operations, Electron runtime, secure preload, NSIS installer, settings, backups/restore, and native print integration are implemented. Automated tests pass. The final rebuilt installer was freshly installed and smoke-tested with the child `PATH` restricted to `System32`; printer-list IPC was intermittent (one of three installed runs returned the list, two timed out). An earlier 1.0.1 installer build passed upgrade/uninstall/reinstall checks in an isolated profile. The smoke test blocks external web requests, but Windows network adapters were not disabled. Physical printer/scanner output, clean-machine validation, real MySQL-source migration, and final-build upgrade/uninstall checks remain outstanding. This is not production-ready; see the [migration checklist](docs/desktop-migration.md), [Windows installation guide and hardware acceptance checklist](docs/windows-installation.md), and [release notes](docs/release-notes.md).
+  # POS & Inventory Management System
+
+  **Every sale. Every item. In control.**
+
+  A local-first retail point of sale and inventory management system for Windows, with a separately maintained MySQL web edition.
+
+  [![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=flat-square&logo=windows)](https://github.com/minhajsiam006/POS/releases)
+  [![Electron](https://img.shields.io/badge/Electron-Desktop-47848F?style=flat-square&logo=electron&logoColor=white)](https://www.electronjs.org/)
+  [![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+  [![SQLite](https://img.shields.io/badge/SQLite-Local%20Database-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+  [![MySQL](https://img.shields.io/badge/MySQL-Web%20Edition-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
+  [![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-UI-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+
+  [![Visit website](https://img.shields.io/badge/VISIT_WEBSITE-164B39?style=for-the-badge&logo=netlify&logoColor=white)](https://pos-ib3m.netlify.app/)
+  [![Download Windows build](https://img.shields.io/badge/WINDOWS_RELEASES-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/minhajsiam006/POS/releases)
+  [![Installation guide](https://img.shields.io/badge/INSTALLATION_GUIDE-333333?style=for-the-badge&logo=readthedocs&logoColor=white)](POS-Windows-Installation-Guide-EN.pdf)
+
+  [Overview](#overview) · [Features](#features) · [Installation](#windows-installation) · [Development](#development) · [Architecture](#architecture) · [Developer](#developer)
+
+</div>
+
+---
+
+## Overview
+
+POS is designed for independent retail stores, with a particular focus on clothing and variant-based inventory. It brings product management, barcode workflows, checkout, stock movements, expense tracking and sales reporting into one application.
+
+| Windows Desktop Edition | Web Edition |
+| :--- | :--- |
+| Electron + Express | Node.js + Express |
+| Embedded SQLite database | MySQL 8 / InnoDB |
+| Local data and installed Windows printers | Hosted or locally managed server |
+| Packaged x64 installer | Browser-based application |
+| Internet-independent architecture | Server and database connectivity required |
+
+> [!IMPORTANT]
+> **Desktop release status:** The Windows edition is under release validation. A packaged installer was successfully generated and installed in the reported development environment. Printer enumeration was intermittent, and physical printer/scanner testing, a clean Windows install, network-disabled operation, final upgrade/uninstall behavior and migration from a real isolated MySQL instance were not fully verified in the last detailed report. Review the current [release notes](docs/release-notes.md) before relying on it for live business records.
 
 ## Features
 
-1. **Authentication & Role-Based Access Control (RBAC)**
-   - JWT authentication (`HS256`) with `bcryptjs` password hashing, brute-force login rate limiting, and immediate session revocation (`token_version`).
-   - Three roles:
-     - **Admin**: Full access (Dashboard, POS, Sales & Voiding, Products, Stock, Labels, Expenses, Reports, Users).
-     - **Cashier**: POS checkout & own sales history/receipt reprinting (cost prices hidden).
-     - **Stock Manager**: Dashboard (inventory), Products, Categories, Stock In/Adjust & Barcode Labels.
-2. **Product & Transactional Stock Management**
-   - Products with categories, SKU, barcode (EAN-13 generator included), cost/selling price, reorder level, and active/inactive state.
-   - All sales, voids, and stock adjustments run inside MySQL `InnoDB` transactions with `SELECT ... FOR UPDATE` row locks ordered by `id` (prevents overselling and deadlocks) and record every change in `stock_movements`.
-3. **Barcode Generation & Label Printing**
-   - Uses `JsBarcode` (served locally from `/vendor/jsbarcode`) to render EAN-13 / CODE128 SVG barcodes.
-   - Print-ready layouts for thermal label rolls (`50x25mm`, `40x30mm`, `58x40mm`) and A4 adhesive sheets (`3x8`, `4x10`) using CSS `@media print` and dynamic `@page` sizing.
-4. **Hardware Barcode Scanner + Manual Fallback**
-   - Works with any USB / 2.4GHz / Bluetooth keyboard-wedge HID scanner on POS, Products, Stock In, and Labels pages without needing to focus a specific input.
-   - Full manual search fallback by name, SKU, or barcode.
-5. **POS Billing & 58mm/80mm Thermal Invoice Printing**
-   - Persistent cart, line & invoice discounts (`%` or fixed), tax calculation (integer-cent math), quick-cash buttons, change due, and keyboard shortcuts (`F2`, `F8`, `F9`).
-   - Clean 58mm/80mm thermal receipt layout (`public/invoice.html` + `public/css/receipt.css`) with optional silent auto-print.
-6. **Expense Tracking & P&L Reports**
-   - Categorized expenses, Profit & Loss statement (Gross Sales, Net Sales, COGS, Gross Profit, Operating Expenses, Net Profit), daily trends, top products, and payment/category/cashier breakdowns.
+| Feature | Description |
+| :--- | :--- |
+| **Point of Sale** | Barcode-assisted checkout, cart management, discounts, tax settings, payment records and receipt reprinting. |
+| **Product & Inventory** | Product categories, SKUs, barcodes, clothing sizes and colors, stock quantities, reorder levels and movement history. |
+| **Transactional Stock Control** | Inventory deductions, adjustments and sale voiding linked to database transactions. |
+| **Barcode & Label Printing** | JsBarcode-based EAN-13 and CODE128 generation, label layouts and support for Windows-installed printers. |
+| **Thermal Receipts** | Receipt layouts for 58mm and 80mm paper, native desktop print integration and printer selection. |
+| **Expenses & Reports** | Expense categorization, sales summaries, gross profit, financial reporting and top-product insights. |
+| **Authentication & Permissions** | JWT-based authentication, hashed passwords and administrator, cashier and stock manager roles. |
+| **Backup & Restore** | Local database backups, retention management, integrity validation and a safety backup before restore. |
+| **Local-first Desktop** | Embedded SQLite data storage, first-run setup and a standalone Windows runtime. |
 
----
+Hardware compatibility varies by device and driver. Verify actual printing and scanning with sample transactions before daily use.
+
+## Product Website
+
+[**pos-ib3m.netlify.app**](https://pos-ib3m.netlify.app/) is the public product landing page. It provides an animated product overview, feature walkthrough and access to the Windows distribution information.
+
+The landing page is a standalone static site in the `landing/` directory. It is separate from the operational POS application and does not expose its database or business records.
+
+## Windows Installation
+
+### System requirements
+
+- Windows 10 or Windows 11, 64-bit (target platform).
+- An appropriate Windows driver for your receipt or label printer, if printing is required.
+- A USB keyboard-emulation barcode scanner (optional).
+
+No separate Node.js or MySQL server should be needed for the packaged desktop edition.
+
+### Install
+
+1. Open [GitHub Releases](https://github.com/minhajsiam006/POS/releases) and obtain the available Windows installer, `POS-Setup-x64.exe`.
+2. Read the corresponding release notes and verify that the download came from a trusted source.
+3. Run the installer and follow the installation wizard.
+4. Launch POS and complete first-run setup to configure your shop and administrator account.
+5. Connect the printers and scanner, configure the settings, and verify a test checkout, backup and restore.
+
+> [!NOTE]
+> The previously reported installer was unsigned. Windows may display a security warning. Verify the source and the release's SHA-256 checksum before running it. Never disable Windows security protections to install software.
+
+**Illustrated instructions:** [Windows Installation Guide (PDF)](POS-Windows-Installation-Guide-EN.pdf)
+
+**Detailed acceptance testing:** [Windows installation and hardware guide](docs/windows-installation.md)
+
+## Architecture
+
+The application uses a shared web interface and business logic, with database-specific paths for desktop and web operation.
+
+```mermaid
+flowchart TD
+    A[Retail user] --> B[POS interface]
+    B --> C[Express API and business services]
+    C --> D{Application edition}
+    D -->|Desktop| E[SQLite local database]
+    D -->|Web| F[MySQL database]
+    E --> G[Local backup and restore]
+    B --> H[Barcode scanner and printing]
+    I[Static landing page] --> J[Windows release distribution]
+```
+
+### Technology stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Desktop runtime | Electron |
+| Application server | Node.js, Express |
+| Desktop storage | SQLite |
+| Web storage | MySQL 8 (InnoDB), mysql2 |
+| Frontend | HTML, Vanilla JavaScript, Tailwind CSS |
+| Authentication | JWT, bcryptjs |
+| Barcode generation | JsBarcode |
+| Installer | electron-builder, NSIS |
+| Landing page | HTML, CSS, JavaScript, Netlify |
 
 ## Project Structure
 
 ```text
 POS/
-├── database/
-│   └── schema.sql               # Complete MySQL 8 schema (InnoDB, utf8mb4)
-├── deploy/
-│   ├── nginx.conf               # Nginx HTTPS reverse proxy config
-│   └── backup-db.sh             # Cron-ready daily MySQL backup script
-├── public/                      # Static frontend served by Express
-│   ├── index.html               # Login
-│   ├── dashboard.html           # KPIs & low stock
-│   ├── pos.html                 # POS checkout terminal
-│   ├── invoice.html             # 58mm/80mm thermal receipt
-│   ├── sales.html               # Sales history, reprint & void
-│   ├── products.html            # Product & category management
-│   ├── stock.html               # Stock in/adjust & movement ledger
-│   ├── labels.html              # Barcode label generator & sheet
-│   ├── expenses.html            # Business expenses & categories
-│   ├── reports.html             # P&L, daily, top products & breakdowns
-│   ├── users.html               # User & role management
-│   ├── css/
-│   │   ├── app.css              # Compiled Tailwind CSS (generated by build)
-│   │   ├── receipt.css          # 58mm/80mm thermal receipt print styles
-│   │   └── labels.css           # Thermal roll & A4 barcode label print styles
-│   └── js/
-│       ├── api.js               # Fetch wrapper + JWT auth
-│       ├── ui.js                # Toasts, confirm dialogs, money/date helpers
-│       ├── layout.js            # Role-based sidebar, topbar & password modal
-│       ├── scanner.js           # Keyboard-wedge barcode scanner listener
-│       ├── barcode.js           # JsBarcode EAN-13 / CODE128 helper
-│       ├── print.js             # Silent iframe receipt printing
-│       └── pages/*.js           # Page controllers
-├── server/
-│   ├── app.js                   # Express app, Helmet CSP, CORS, rate limiting
-│   ├── server.js                # HTTP server & graceful shutdown
-│   ├── config/
-│   │   ├── env.js               # Environment validation & config
-│   │   └── db.js                # MySQL2 pool & withTransaction helper
-│   ├── middleware/
-│   │   ├── auth.js              # JWT verify + role authorize
-│   │   ├── validate.js          # express-validator error formatter
-│   │   └── errorHandler.js      # Centralized HTTP & MySQL error mapping
-│   ├── routes/                  # REST API endpoints
-│   ├── scripts/
-│   │   ├── init-db.js           # Schema & initial admin setup
-│   │   └── create-admin.js      # CLI admin creation / password reset
-│   └── utils/
-│       ├── AppError.js
-│       └── helpers.js
-├── src/styles/tailwind.css      # Tailwind source
-├── ecosystem.config.js          # PM2 production config
+├── database/           # Database schema and migration files
+├── deploy/             # Web server deployment and backup resources
+├── desktop/            # Electron desktop integration
+├── docs/               # Migration checklist, release notes and installation
+├── landing/            # Product landing page and social preview image
+│   ├── index.html
+│   └── og-image.png
+├── public/             # POS frontend, styles, JavaScript and receipt views
+├── server/             # Express API, business logic and database access
+├── src/styles/         # Tailwind CSS source
+├── test/               # Automated tests
+├── .env.example        # Environment variable template
+├── ecosystem.config.js # PM2 configuration for the web edition
+├── package.json
+├── package-lock.json
 ├── tailwind.config.js
-├── .env.example
-└── package.json
+└── README.md
 ```
 
----
+## Development
 
-## Local Setup
+The commands below refer to the desktop development branch shown in the repository. Use an isolated test database, and do not run tests or imports against production data.
 
-### Prerequisites
-- Node.js **20+**
-- MySQL **8.0+**
+### Clone the repository
 
-### Steps
 ```bash
-# 1. Install dependencies
-npm install
+git clone -b desktop-offline https://github.com/minhajsiam006/POS.git
+cd POS
+npm ci
+```
 
-# 2. Configure environment
-cp .env.example .env
-# Edit .env with your MySQL credentials, a 32+ char JWT_SECRET, and shop details.
-# Generate a strong JWT_SECRET:
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+Use a supported Node.js runtime: Node.js 22 or later for the desktop development tooling, and MySQL 8 plus the supported Node.js version for the web edition. Check `package.json` for the current dependency and engine requirements.
 
-# 3. Build Tailwind CSS
+### Windows Desktop Edition
+
+On a Windows development machine:
+
+```bash
+# Launch the desktop application in development mode
+npm run desktop:dev
+
+# Verify the packaged application startup and local workflows
+npm run desktop:smoke
+
+# Build the unpacked Windows application
+npm run desktop:build
+
+# Build the Windows x64 NSIS installer
+npm run desktop:dist
+```
+
+Expected installer output:
+
+```text
+dist/POS-Setup-x64.exe
+```
+
+Run the automated test suite and frontend build:
+
+```bash
+npm test
 npm run build
-
-# 4. Initialize database tables and first admin user
-npm run db:init
-
-# 5. Start the server
-npm run dev     # development (auto-reload)
-# or
-npm start       # production
-```
-Open `http://localhost:3000` and sign in with the `ADMIN_USERNAME` / `ADMIN_PASSWORD` from `.env` (then change the password and remove `ADMIN_PASSWORD` from `.env`).
-
-### Desktop-branch data import helper (not production-certified)
-
-The opt-in importer reads the existing MySQL tables using a read-only transaction and imports them into a new SQLite database. Its automated tests use a mock source; a real MySQL staging migration has not yet been verified. Do not use it against production data until that validation and a recovery plan are complete.
-
-Set `MYSQL_HOST`, `MYSQL_PORT` (optional), `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` in the environment, using a MySQL account with read-only privileges. Then explicitly provide a new SQLite destination:
-
-```powershell
-npm run db:migrate:mysql -- --to "C:\POS\migration-test.sqlite" --confirm-read-only-source
 ```
 
-The importer refuses non-empty destinations and repeated imports of the same source. Optional shop settings come from `SHOP_*`, `CURRENCY_SYMBOL`, `CURRENCY_CODE`, `DEFAULT_TAX_RATE`, `RECEIPT_WIDTH`, and `RECEIPT_FOOTER`. Never put production credentials in source control.
+Electron and the system Node.js runtime may require different SQLite native-module ABIs. Follow the repository's current desktop development instructions; if the Electron native binary has been prepared, the documented `npm run desktop:restore-native` command restores the Node-compatible binary before Node-based testing.
 
-### Windows desktop development
+### MySQL Web Edition
 
-The desktop developer tools require Node.js 22.12 or newer; the existing MySQL web edition continues to support the declared Node.js 20+ range.
+The original MySQL web path remains available. To run it locally, install Node.js and MySQL and create an isolated database and authorized user.
 
-```powershell
-npm run desktop:dev      # build frontend, prepare Electron SQLite native binary, launch app
-npm run desktop:smoke    # isolated Electron startup, first-run, secure IPC, and backup test
-npm run desktop:build    # build unpacked Windows x64 application
-npm run desktop:dist     # build NSIS installer at dist\POS-Setup-x64.exe
-```
-
-`npm run desktop:dev`, `desktop:smoke`, and `desktop:dist` prepare the SQLite native binary for the selected Electron ABI. Run `npm run desktop:restore-native` before `npm test` if the Electron ABI binary has been prepared.
-
-See the [Windows installation guide](docs/windows-installation.md) for the current preview status, unsigned-installer warning, and data location.
-
-Administrators can edit shop/receipt settings, choose installed printers, and manage local backups from **Settings**. Invoice reprints and barcode labels use Electron's native print API; actual printer behavior still requires physical-device testing. Backups contain a consistent SQLite snapshot, settings, and uploads; Windows backup folders are ACL-restricted to the current user. Automatic daily backups default to `%APPDATA%\POS\backups` with 30-day retention. A custom backup destination must support Windows ACLs (NTFS). Restore verifies the snapshot, creates a safety backup, and retains the application's encrypted JWT secret. The preview installer is unsigned; full security and environment-dependent release blockers are recorded in the migration checklist and release notes.
-
----
-
-## Live Server Deployment Guide (Ubuntu 22.04 / 24.04 VPS)
-
-### 1. Provision server packages
 ```bash
-sudo apt update && sudo apt upgrade -y
-sudo apt install -y curl git nginx mysql-server certbot python3-certbot-nginx ufw
-
-# Install Node.js 22 LTS
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# Install PM2 globally
-sudo npm install -g pm2
-```
-
-### 2. Configure MySQL
-```bash
-sudo mysql_secure_installation
-sudo mysql <<'SQL'
-CREATE DATABASE pos_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'pos_user'@'127.0.0.1' IDENTIFIED BY 'REPLACE_WITH_STRONG_PASSWORD';
-GRANT ALL PRIVILEGES ON pos_db.* TO 'pos_user'@'127.0.0.1';
-FLUSH PRIVILEGES;
-SQL
-```
-
-### 3. Deploy the application
-```bash
-sudo mkdir -p /var/www/pos && sudo chown "$USER:$USER" /var/www/pos
-cd /var/www/pos
-git clone <your-repo-url> .
-
 npm ci
 npm run build
+```
 
-cp .env.example .env
-nano .env
-# Set NODE_ENV=production, TRUST_PROXY=1, DB_* credentials, a 48-byte hex JWT_SECRET,
-# CORS_ORIGINS=https://pos.example.com, and your SHOP_* settings.
+Copy `.env.example` to `.env` and supply your local database credentials, a unique high-entropy JWT secret, and the required shop and initial administrator settings.
 
+On Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Initialize the new database and start the application:
+
+```bash
 npm run db:init
-# Remove ADMIN_PASSWORD from .env after the admin account is created!
+npm run dev
 ```
 
-### 4. Run with PM2 & start on boot
-```bash
-mkdir -p logs
-pm2 start ecosystem.config.js
-pm2 save
-pm2 startup   # run the command PM2 prints
-```
+Open the port reported by the server (the default web configuration has used `http://localhost:3000`).
 
-### 5. Configure Nginx + HTTPS (Let's Encrypt)
-```bash
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/pos.example.com
-sudo sed -i 's/pos.example.com/YOUR_REAL_DOMAIN/g' /etc/nginx/sites-available/pos.example.com
-sudo ln -s /etc/nginx/sites-available/pos.example.com /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
+For production web hosting, configure a secure MySQL connection, environment secrets, HTTPS, process management and database backups. The `deploy/` directory and `ecosystem.config.js` contain deployment resources; adapt them to your environment. Do not commit real `.env` files or credentials.
 
-# Issue free SSL certificate
-sudo certbot --nginx -d YOUR_REAL_DOMAIN
-```
+### MySQL-to-SQLite Import
 
-### 6. Firewall & Automated Backups
-```bash
-sudo ufw allow OpenSSH
-sudo ufw allow 'Nginx Full'
-sudo ufw enable
+The desktop branch includes a guarded, read-only-source importer. Use it against a test source first and follow the migration documentation. Never overwrite an existing business database or use the importer against production data until source/target validation and recovery plans are complete.
 
-chmod +x /var/www/pos/deploy/backup-db.sh
-# Add to crontab (`crontab -e`):
-# 30 2 * * * /var/www/pos/deploy/backup-db.sh >> /var/www/pos/logs/backup.log 2>&1
-```
+See [desktop migration checklist](docs/desktop-migration.md).
 
-### 7. Thermal Printer & Barcode Scanner Tips
-- **Thermal Receipt Printer (58mm/80mm)**: Install the printer driver on the cashier PC, set it as the default printer, and in Chrome print dialog set **Margins: None** and disable **Headers and footers**. For zero-click kiosk printing, launch Chrome with `--kiosk-printing`.
-- **Barcode Label Printer**: Select the matching roll preset (`50x25mm`, `40x30mm`, or `58x40mm`) on `/labels`, set paper size in the printer driver to match, and set **Margins: None** / **Scale: 100%**.
-- **Barcode Scanner**: Any USB or wireless HID keyboard-wedge scanner works out of the box (ensure the scanner is configured to send `Enter` as the suffix, which is the factory default on almost all scanners).
-"# POS" 
-#   P O S  
- #   P O S  
- #   P O S  
- #   P O S  
- #   P O S  
- #   P O S  
- #   P O S  
- 
+## Landing Page Deployment
+
+The product website is a static landing page hosted on Netlify from this same repository.
+
+| Netlify setting | Value |
+| :--- | :--- |
+| Production branch | `desktop-offline` (or the branch containing the current landing page) |
+| Base directory | `landing` |
+| Build command | Leave empty |
+| Publish directory | `.` |
+
+Keep the website's Open Graph image and absolute metadata URLs correct for the public domain. The installer itself should be published as a release asset; configure the landing page's installer URL to point to the intended version.
+
+Netlify updates the **landing page** when the connected branch receives changes. Desktop software updates require a newly built, verified installer and a release; Git pushes alone do not update an installed Windows app.
+
+## Data & Security
+
+- Keep application data and backups outside the installation directory.
+- Store backup copies on a separate protected drive and periodically test restoration.
+- Each offline PC has its own database; separate installations do not automatically synchronize.
+- Use unique administrator passwords and role-based access.
+- Do not commit database files, customer records, passwords, API keys or other secrets.
+- Verify stock movements and financial totals after imports, restores or upgrades.
+
+## Documentation
+
+| Resource | Purpose |
+| :--- | :--- |
+| [Windows installation guide (PDF)](POS-Windows-Installation-Guide-EN.pdf) | Illustrated end-user installation walkthrough |
+| [Windows installation and acceptance](docs/windows-installation.md) | Environment setup, hardware tests and operational checks |
+| [Desktop migration checklist](docs/desktop-migration.md) | Migration progress, verification and remaining blockers |
+| [Release notes](docs/release-notes.md) | Build details, known limitations and release status |
+| [GitHub Releases](https://github.com/minhajsiam006/POS/releases) | Published installer assets and version history |
+| [GitHub Issues](https://github.com/minhajsiam006/POS/issues) | Bug reporting and improvement suggestions |
+
+## Feedback & Support
+
+When reporting an issue, include the application version, Windows version, steps to reproduce and any relevant error message. Remove passwords, tokens and private business data from screenshots and logs.
+
+[Create an issue](https://github.com/minhajsiam006/POS/issues/new)
+
+## Developer
+
+<div align="center">
+
+### Designed & Developed by
+
+**Minhajur Rahman Siam**
+
+[![GitHub](https://img.shields.io/badge/GitHub-@minhajsiam006-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/minhajsiam006)
+
+© 2026 Minhajur Rahman Siam.
+
+</div>
+
+> Licensing: Consult any license or distribution terms included in the repository. Public visibility by itself does not grant permission to redistribute or reuse the software.
+
+---
+
+<div align="center">
+
+**POS / retail** · [Product Website](https://pos-ib3m.netlify.app/) · [Releases](https://github.com/minhajsiam006/POS/releases)
+
+</div>
