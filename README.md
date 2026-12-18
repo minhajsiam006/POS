@@ -2,7 +2,7 @@
 
 A complete, live-hosted Point of Sale (POS) and Inventory Management web application built with **HTML, Tailwind CSS, Vanilla JavaScript, Node.js (Express 5), and MySQL 8 (InnoDB)**.
 
-> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. A versioned SQLite schema, SQLite API/business routes, first-run setup/authentication, transactional commerce operations, and an opt-in MySQL import utility are implemented. The original web app still uses MySQL. There is not yet an Electron runtime or Windows installer, and the conversion is not production-ready. See [the desktop migration checklist](docs/desktop-migration.md) for current verification and remaining work.
+> **Desktop conversion status:** The Windows offline desktop conversion is in progress on the `desktop-offline` branch. The versioned SQLite API, first-run setup/authentication, transactional commerce operations, opt-in MySQL importer, Electron runtime, secure preload, and NSIS packaging are implemented. A Windows x64 preview installer is generated at `dist/POS-Setup-x64.exe`; backup/restore, native printing, clean-machine installation, and full feature/hardware verification remain incomplete. This is not yet production-ready. See [the desktop migration checklist](docs/desktop-migration.md) for current verification and remaining work.
 
 ## Features
 
@@ -129,6 +129,21 @@ npm run db:migrate:mysql -- --to "C:\POS\migration-test.sqlite" --confirm-read-o
 ```
 
 The importer refuses non-empty destinations and repeated imports of the same source. Optional shop settings come from `SHOP_*`, `CURRENCY_SYMBOL`, `CURRENCY_CODE`, `DEFAULT_TAX_RATE`, `RECEIPT_WIDTH`, and `RECEIPT_FOOTER`. Never put production credentials in source control.
+
+### Windows desktop development
+
+The desktop developer tools require Node.js 22.12 or newer; the existing MySQL web edition continues to support the declared Node.js 20+ range.
+
+```powershell
+npm run desktop:dev      # build frontend, prepare Electron SQLite native binary, launch app
+npm run desktop:smoke    # isolated Electron startup/window/preload test
+npm run desktop:build    # build unpacked Windows x64 application
+npm run desktop:dist     # build NSIS installer at dist\POS-Setup-x64.exe
+```
+
+`npm run desktop:dev`, `desktop:smoke`, and `desktop:dist` prepare the SQLite native binary for the selected Electron ABI. Run `npm run desktop:restore-native` before `npm test` if the Electron ABI binary has been prepared.
+
+See the [Windows installation guide](docs/windows-installation.md) for the current preview status, unsigned-installer warning, and data location.
 
 ---
 

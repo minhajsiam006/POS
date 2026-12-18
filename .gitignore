@@ -4,3 +4,5 @@ node_modules/
 public/css/app.css
 public/vendor/
 backups/
+dist/
+dist-stage/

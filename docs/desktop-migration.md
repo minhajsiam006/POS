@@ -85,31 +85,48 @@ Changed files: `server/database/sqlite-admin-routes.js`, `server/database/sqlite
 
 The desktop app factory is not yet selected by an Electron runtime. The desktop route code currently has separate SQLite and MySQL implementations; shared data-access abstraction and comprehensive contract parity tests remain outstanding.
 
-### Phase 4 — Electron and first-run (in progress)
+### Phase 4 — Electron and first-run (runtime implemented)
 
-- [ ] Add a secure Electron main process and narrow preload API; disable renderer Node integration and remote navigation.
-- [ ] Start Express on loopback with an ephemeral port, validate host/origin, await health readiness, and stop it cleanly.
-- [ ] Store the SQLite file, settings, uploads, logs, and backups under Electron `userData`; keep install files read-only.
+- [x] Add an Electron main process and narrow preload API with context isolation, sandboxing, disabled renderer Node integration, restricted navigation, and single-instance enforcement.
+- [x] Start Express on loopback with an ephemeral port, validate host/origin, await health readiness, and stop it cleanly.
+- [x] Store the SQLite file, settings, uploads, logs, and backups directories under `%APPDATA%\POS`; protect the generated JWT secret with Windows `safeStorage` and persist window bounds outside the install directory.
 - [x] Add first-run shop/admin setup with no default production credentials and persist initial settings in SQLite.
-- [ ] Add single-instance enforcement, native menus, window state, and friendly startup/shutdown errors.
+- [x] Add native menus, window state, startup error dialogs, and graceful backend/database shutdown.
+- [x] Add isolated API and real Electron window/preload smoke tests.
 
-### Phase 5 — Offline desktop services (not started)
+### Phase 5 — Offline desktop services (in progress)
 
-- [ ] Bundle and verify all renderer assets for offline use.
+- [x] Bundle the existing frontend assets and verify packaged CSS and barcode JavaScript through the local API; network-adapter-disabled testing remains outstanding.
 - [ ] Implement native printer selection, preview, test printing, receipt/label sizing, and reprint without re-running checkout.
 - [ ] Implement consistent SQLite/full-application backup and restore, pre-restore safety copies, integrity checks, and retention.
 - [ ] Address product variants only if added as an explicitly scoped feature; the current web schema has no size/color model.
 
-### Phase 6 — Windows distribution and release verification (not started)
+### Phase 6 — Windows distribution and release verification (installer generated; release verification in progress)
 
-- [ ] Configure electron-builder and NSIS for Windows x64, including native-module rebuild, icon, metadata, shortcuts, and data-preserving updates/uninstall.
-- [ ] Validate installation and update behavior on a clean Windows 10/11 machine without Node.js, MySQL, or internet access.
+- [x] Configure electron-builder and NSIS for Windows x64, icon, product/application ID, shortcuts, configurable installation path, and data-preserving uninstall.
+- [x] Select Electron 42.11.18 because `better-sqlite3@12.11.1` publishes the matching Windows x64 Electron ABI 146 binary; verify and package that prebuilt binary without requiring Visual Studio on the build host.
+- [x] Build the unpacked Windows x64 application and execute the isolated Electron window/preload smoke test.
+- [x] Generate `dist/POS-Setup-x64.exe` with electron-builder and NSIS; build-time smoke test launches the packaged app, checks the isolated first-run API, local CSS/barcode resources, and secure preload.
+- [ ] Install/uninstall/update on a clean Windows 10/11 machine without Node.js, MySQL, or internet access and verify user-data retention.
 - [ ] Run API/desktop workflows for setup, RBAC, CRUD, stock, checkout/rollback/void, reports, restart persistence, backup/restore, printing, and migration.
 - [ ] Mark physical printer/scanner and unsigned-installer SmartScreen behavior according to tests actually performed.
 
+The desktop developer workflow targets Node.js 22.12+ (the Electron package requirement); the existing web edition continues to declare Node.js 20+ support. The Electron native-module rebuild script downloads the release-published Electron ABI binary, and `npm run desktop:restore-native` restores the Node.js ABI for running the existing Node test suite.
+
+Verification run for the Electron/runtime and packaging milestone:
+
+- `npm test` — 11 tests passed, including SQLite migration/import, API setup/auth/RBAC, catalog/commerce transactions, and desktop backend persistence/restart.
+- `npm run desktop:smoke` — passed using Electron 42.11.18 and `better-sqlite3` ABI 146; verified loopback binding, startup health, setup endpoint, local CSS/barcode assets, isolated storage, and the renderer preload bridge.
+- `npm run desktop:dist` — passed; generated `dist/POS-Setup-x64.exe` (115,242,078 bytes; SHA-256 `DEC1013BF8E0431D9F61BD7F2F3280134D57B15788B54CB6BA95E4203EC87D2C`). Electron-builder also smoke-launched the packaged app.
+- `npm run build` — passed; Browserslist emitted an outdated `caniuse-lite` advisory.
+- `npm audit --omit=dev` — 0 production dependency vulnerabilities. Full development dependency audit reports 13 advisories in build tooling (12 moderate, 1 high); these are not in the production dependency set.
+- `git diff --check` — passed.
+
+The generated installer is unsigned (`Get-AuthenticodeSignature` reported `NotSigned`); no publisher identity or signing certificate was provided. The local smoke test is not a clean-machine installation/update/uninstall test. Windows `safeStorage` protects the generated JWT secret at rest. Native printer management, backup/restore, editable settings, and physical scanner/printer tests remain incomplete.
+
 ## Compatibility and safety decisions
 
-- The current MySQL web edition remains the default. The initial SQLite schema is an isolated foundation and is not yet used by the web API.
+- The current MySQL web edition remains the default. The SQLite schema and API are used only by the separate Electron desktop runtime.
 - No existing MySQL database is automatically imported, reset, or deleted. Import must be an explicit user-triggered operation.
 - SQLite stores currency in integer minor units. Percentage values use integer hundredths of a percentage point so a value such as `7.25%` is represented exactly; route conversion and rounding policy must be migrated and tested before enabling SQLite checkout.
-- Production readiness, installer generation, offline operation, and hardware support are not claimed until their checklist items have been implemented and verified.
+- Installer generation is verified, but production readiness, network-disabled operation, and hardware support are not claimed until their remaining checklist items have been implemented and verified.

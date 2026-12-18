@@ -1,0 +1,37 @@
+# Windows Desktop Installation
+
+## Status
+
+This is a development-preview build, not a production-ready POS release. The SQLite/Electron startup and installer package have smoke tests, but clean-machine install/update/uninstall, backup/restore, printer configuration, and full daily-sales workflows are not verified. Do not use it as the sole system for real business records.
+
+The current x64 installer is generated at `dist/POS-Setup-x64.exe`. It is unsigned. Windows SmartScreen may warn that the publisher is unknown; do not bypass the warning unless you trust the origin and have independently verified the installer. Production distribution should use a verified publisher identity and an Authenticode code-signing certificate.
+
+## Requirements
+
+- Windows 10 or 11, x64.
+- No separately installed Node.js, MySQL, or browser is needed by the packaged app.
+- The installer has not yet been validated on a clean Windows machine.
+
+## Install and first launch
+
+1. Run `POS-Setup-x64.exe` and choose the per-user installation directory.
+2. Launch **POS** from the Start Menu or Desktop shortcut.
+3. On first run, create the shop profile and administrator account. Use a unique password; no production credentials are bundled.
+4. Sign in with the administrator account created during setup.
+
+## Data location and removal
+
+Application data is kept separately from the installation directory at `%APPDATA%\POS\`:
+
+- `data\pos.sqlite` — business database.
+- `backups\` — reserved for application backups; backup/restore is not implemented yet.
+- `uploads\` — reserved for persistent product uploads.
+- `logs\` — application logs.
+- `settings.json` — local window state and application preferences.
+- `jwt-secret.bin` — generated JWT secret encrypted with Windows secure storage.
+
+The installer is configured not to remove `%APPDATA%\POS` during uninstall or updates. This behavior is configured but has not been validated by an actual installer/uninstaller test. Back up important files before changing or uninstalling a preview build.
+
+## Building from source
+
+See the [desktop development commands in the README](../README.md#windows-desktop-development). Desktop development uses Node.js 22.12+; the existing MySQL web edition continues to support its declared Node.js 20+ requirement.

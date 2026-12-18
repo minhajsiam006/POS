@@ -2,7 +2,7 @@
   "name": "pos-inventory",
   "version": "1.0.0",
   "description": "Point of Sale & Inventory Management - Node.js (Express) + MySQL + Tailwind + Vanilla JS",
-  "main": "server/server.js",
+  "main": "desktop/main.js",
   "private": true,
   "engines": {
     "node": ">=20"
@@ -16,7 +16,13 @@
     "test": "node --test",
     "db:init": "node server/scripts/init-db.js",
     "db:migrate:mysql": "node server/scripts/migrate-mysql-to-sqlite.js",
-    "create-admin": "node server/scripts/create-admin.js"
+    "create-admin": "node server/scripts/create-admin.js",
+    "desktop:rebuild": "node desktop/rebuild-native.js",
+    "desktop:dev": "npm run build && npm run desktop:rebuild && electron .",
+    "desktop:build": "npm run build && npm run desktop:rebuild && electron-builder --dir --win --x64",
+    "desktop:dist": "npm run build && npm run desktop:rebuild && node desktop/build-installer.js",
+    "desktop:smoke": "npm run desktop:rebuild && node desktop/run-window-smoke.js",
+    "desktop:restore-native": "npm rebuild better-sqlite3"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",
@@ -34,6 +40,59 @@
     "mysql2": "^3.12.0"
   },
   "devDependencies": {
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0",
     "tailwindcss": "^3.4.17"
+  },
+  "build": {
+    "appId": "com.minhajsiam.pos",
+    "productName": "POS",
+    "asar": true,
+    "asarUnpack": [
+      "node_modules/better-sqlite3/**"
+    ],
+    "npmRebuild": false,
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/resources"
+    },
+    "files": [
+      "desktop/**/*",
+      "server/**/*",
+      "public/**/*",
+      "database/migrations/sqlite/**/*.sql",
+      "!test/**",
+      "!docs/**",
+      "!README.md",
+      "!**/.env",
+      "!**/.env.*"
+    ],
+    "extraResources": [
+      {
+        "from": "desktop/resources/pos.ico",
+        "to": "pos.ico"
+      }
+    ],
+    "win": {
+      "icon": "desktop/resources/pos.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "POS-Setup-x64.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "installerIcon": "desktop/resources/pos.ico",
+      "uninstallerIcon": "desktop/resources/pos.ico",
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true
+    }
   }
 }
